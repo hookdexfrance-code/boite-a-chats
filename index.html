@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Boîte à Chats</title>
+<meta name="description" content="Calcule les chances pendant une partie des Chats de Schrödinger.">
+<meta name="theme-color" content="#14211f">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{--bg:#14211f;--card:#1e302d;--line:#35504a;--ink:#f3ead9;--dim:#a9bbb3;--kraft:#e0ab66;--v:#4fc06d;--m:#a9b4c6;--b:#e0ab66;--h:#bd93f0}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,Roboto,sans-serif;padding:max(14px,env(safe-area-inset-top)) 14px calc(28px + env(safe-area-inset-bottom));max-width:560px;margin:auto;-webkit-tap-highlight-color:transparent}
+header{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+header img{width:40px;height:40px;border-radius:10px}
+h1{font-size:21px;line-height:1.15;flex:1}
+h2{font-size:16px;margin-bottom:2px}
+p.s{color:var(--dim);font-size:14px;margin-bottom:10px}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid var(--kraft);outline-offset:2px}
+.btn{border:1px solid var(--line);border-radius:10px;padding:0 14px;min-height:44px;background:var(--card)}
+.main{background:var(--kraft);color:#22170a;font-weight:700;border:0}
+section{margin-top:22px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.step{display:flex;align-items:center;justify-content:space-between;background:var(--card);border-radius:12px;padding:4px}
+.step span{text-align:center;font-size:13px;color:var(--dim)}
+.step b{display:block;font-size:22px;color:var(--ink);line-height:1.1}
+.step button{width:44px;height:48px;font-size:24px}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.c{background:var(--card);border-radius:12px;overflow:hidden;border-top:5px solid var(--k);text-align:center}
+.c .add{display:block;width:100%;padding:8px 0 4px}
+.c b{display:block;font-size:28px;line-height:1.1;font-variant-numeric:tabular-nums}
+.c small{color:var(--k);font-size:13px;font-weight:600}
+.c .sub{width:100%;height:40px;font-size:22px;border-top:1px solid var(--line);color:var(--dim)}
+.sub:disabled{opacity:.3}
+#advice{border-radius:14px;padding:14px;background:var(--ink);color:#1a2523;margin-top:18px}
+#advice strong{display:block;font-size:22px;line-height:1.2;margin-bottom:4px}
+#board{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.q{border-radius:9px;min-height:54px;background:var(--card);border:2px solid var(--k);padding:3px 0;line-height:1.15}
+.q b{font-size:18px;color:var(--k)}
+.q i{display:block;font-style:normal;font-size:13px;font-variant-numeric:tabular-nums}
+.q.low{border-color:var(--line)}
+.q.past{opacity:.35}
+.q.cur{background:var(--k)}.q.cur b,.q.cur i{color:#14211f}
+.q.best{box-shadow:0 0 0 3px var(--ink)}
+details{margin-top:14px}summary{min-height:44px;display:flex;align-items:center;color:var(--dim);cursor:pointer}
+summary::before{content:"+";margin-right:8px;font-size:20px}details[open] summary::before{content:"–"}
+.warn{color:#ffb39c;font-size:14px;margin-top:8px}
+footer{color:var(--dim);font-size:13px;margin-top:26px}
+</style>
+</head>
+<body>
+<header><img src="icon-192.png" alt=""><h1>Boîte à Chats</h1><button class="btn main" id="inst" hidden>Installer</button></header>
+<div class="two">
+<div class="step"><button data-n="pl" data-d="-1" aria-label="Un joueur de moins">−</button><span><b id="pl"></b>joueurs</span><button data-n="pl" data-d="1" aria-label="Un joueur de plus">+</button></div>
+<div class="step"><button data-n="hs" data-d="-1" aria-label="Une carte de moins">−</button><span><b id="hs"></b>cartes chacun</span><button data-n="hs" data-d="1" aria-label="Une carte de plus">+</button></div>
+</div>
+<section><h2>Ma main</h2><p class="s" id="hinfo"></p><div class="cards" id="hand"></div></section>
+<section><h2>Cartes montrées sur la table</h2><p class="s">Celles de tout le monde, les tiennes aussi.</p><div class="cards" id="table"></div>
+<details><summary>Cartes que j'ai jetées en échangeant</summary><div class="cards" id="disc"></div></details><p class="warn" id="warn"></p></section>
+<div id="advice" aria-live="polite"><strong id="at"></strong><span id="ax"></span></div>
+<section><h2>Dernière annonce</h2><p class="s">Touche l'annonce en cours. Le % est la chance qu'elle soit vraie. V = vivants, M = morts, B = boîtes vides.</p><div id="board"></div></section>
+<section class="two"><button class="btn main" id="next">Manche suivante</button><button class="btn" id="reset">Nouvelle partie</button></section>
+<footer>Aide de jeu non officielle pour Les Chats de Schrödinger. Sans les cartes Physichats. Les % ne tiennent pas compte du bluff des autres.</footer>
+<script>
+const $=i=>document.getElementById(i),N=['Vivant','Mort','Vide','Joker'],KC=['--v','--m','--b','--h'],TOT=[20,20,8,4],L='VMB',W=['chats vivants','chats morts','boîtes vides'],W1=['chat vivant','chat mort','boîte vide'];
+const B=[];for(let k=1;k<=26;k++){B.push([0,k],[1,k]);if(k%2==0)B.push([2,k/2])}
+const fresh=()=>({pl:3,hs:6,hand:[0,0,0,0],table:[0,0,0,0],disc:[0,0,0,0],cur:-1});
+let S=fresh();try{const o=JSON.parse(localStorage.getItem('bac'));if(o&&o.hand)S=o}catch(e){}
+const sum=a=>a.reduce((x,y)=>x+y,0);
+const lf=[0];for(let i=1;i<60;i++)lf[i]=lf[i-1]+Math.log(i);
+const C=(n,k)=>k<0||k>n?0:Math.exp(lf[n]-lf[k]-lf[n-k]);
+function tail(U,K,H,k){if(k<=0)return 1;if(k>Math.min(K,H))return 0;let s=0;for(let i=k;i<=Math.min(K,H);i++)s+=C(K,i)*C(U-K,H-i);return Math.min(1,s/C(U,H))}
+function hidden(){return S.pl*S.hs-sum(S.hand)-sum(S.table)}
+function prob([s,k]){const h=S.hand,t=S.table,d=S.disc,base=h[s]+h[3]+t[s]+t[3],K=TOT[s]+4-base-d[s]-d[3],U=52-sum(h)-sum(t)-sum(d);return tail(U,K,hidden(),k-base)}
+const pct=p=>p>=1-1e-9?'100 %':p<=1e-9?'0 %':p>.99?'>99 %':p<.01?'<1 %':Math.round(p*100)+' %';
+const nm=([s,k])=>k+' '+(k>1?W:W1)[s];
+function cards(id){$(id).innerHTML=N.map((n,i)=>`<div class="c" style="--k:var(${KC[i]})"><button class="add" data-z="${id}" data-i="${i}" data-d="1" aria-label="Ajouter ${n}"${can(id,i)?'':' disabled'}><b>${S[id][i]}</b><small>${n}</small></button><button class="sub" data-z="${id}" data-i="${i}" data-d="-1" aria-label="Retirer ${n}"${S[id][i]?'':' disabled'}>−</button></div>`).join('')}
+function can(z,i){if(S.hand[i]+S.table[i]+S.disc[i]>=TOT[i])return false;if(z=='hand')return sum(S.hand)<S.hs&&hidden()>0;if(z=='table')return hidden()>0;return 52-sum(S.hand)-sum(S.table)-sum(S.disc)>hidden()}
+function render(){
+ const tot=S.pl*S.hs;$('pl').textContent=S.pl;$('hs').textContent=S.hs;
+ ['hand','table','disc'].forEach(cards);
+ $('hinfo').textContent=`${sum(S.hand)} sur ${S.hs}. Touche une carte pour l'ajouter. ${tot} cartes en jeu.`;
+ const bad=hidden()<0;$('warn').textContent=bad?'Il y a plus de cartes notées que de cartes en jeu : corrige le nombre de cartes ou de joueurs.':'';
+ if(bad){$('board').innerHTML='';$('at').textContent='Vérifie les cartes';$('ax').textContent='';return}
+ const P=B.map(prob);let best=-1,bv=-9;
+ B.forEach((b,i)=>{if(i<=S.cur||P[i]<=0)return;const v=P[i]+.2*(i-S.cur)/65;if(v>bv){bv=v;best=i}});
+ const pb=best<0?0:P[best],empty=!sum(S.hand)&&!sum(S.table);
+ let t,x;
+ if(empty){t='Ajoute tes cartes';x="Le conseil s'affiche dès que ta main est notée.";best=-1}
+ else if(S.cur>=0&&(best<0||1-P[S.cur]>pb+.36*(1-pb))){t='Contredis !';x=`${nm(B[S.cur])} : seulement ${pct(P[S.cur])} de chances d'être vrai.`;best=-1}
+ else{const s=B[best][0],good=S.hand[s]+S.hand[3],n=Math.min(good,sum(S.hand)-good);t='Annonce '+nm(B[best]);x=pct(pb)+" de chances d'être vrai.";
+  if(pb<.85&&n>0)x+=` Montre ${n} carte${n>1?'s':''} qui ${n>1?'comptent':'compte'} et échange ${n>1?n+' autres':'une autre'}.`}
+ $('at').textContent=t;$('ax').textContent=x;
+ $('board').innerHTML=B.map((b,i)=>b[1]>tot||(P[i]<=0&&i!=S.cur)?'':`<button class="q${P[i]<.35?' low':''}${i<S.cur?' past':''}${i==S.cur?' cur':''}${i==best?' best':''}" style="--k:var(${KC[b[0]]})" data-b="${i}" aria-pressed="${i==S.cur}" aria-label="${nm(b)}, ${pct(P[i])}"><b>${b[1]} ${L[b[0]]}</b><i>${pct(P[i])}</i></button>`).join('');
+ try{localStorage.setItem('bac',JSON.stringify(S))}catch(e){}
+}
+function clear(){S.hand=[0,0,0,0];S.table=[0,0,0,0];S.disc=[0,0,0,0];S.cur=-1}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(d.n){const lim=d.n=='pl'?[2,6]:[1,6];S[d.n]=Math.max(lim[0],Math.min(lim[1],S[d.n]+ +d.d))}
+ else if(d.z){S[d.z][d.i]+= +d.d}
+ else if(d.b){S.cur=S.cur==d.b?-1:+d.b}
+ else if(b.id=='next'){S.hs=Math.max(1,S.hs-1);clear();scrollTo(0,0)}
+ else if(b.id=='reset'){const p=S.pl;S=fresh();S.pl=p;scrollTo(0,0)}
+ else return;render()});
+let ev;addEventListener('beforeinstallprompt',e=>{e.preventDefault();ev=e;$('inst').hidden=false});
+$('inst').onclick=()=>{if(ev){ev.prompt();$('inst').hidden=true}};
+addEventListener('appinstalled',()=>$('inst').hidden=true);
+if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+render();
+</script>
+</body>
+</html>
