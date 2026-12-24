@@ -75,7 +75,7 @@ const B=[];for(let k=1;k<=26;k++){B.push([0,k],[1,k]);if(k%2==0)B.push([2,k/2])}
 const Z=()=>[0,0,0,0],sum=a=>a.reduce((x,y)=>x+y,0);
 const fresh=()=>({ph:'setup',pl:[{n:'Moi',w:0},{n:'Player 1',w:0},{n:'Player 2',w:0}],lives:1,roll:1,start:0,hs:6,round:1,hand:Z(),table:Z(),disc:Z(),cur:-1,who:-1,turn:0,shown:0,more:false});
 let S=fresh(),H=[];try{const o=JSON.parse(localStorage.getItem('bac2'));if(o&&o.ph&&o.pl)S=Object.assign(fresh(),o)}catch(e){}
-const VER='9';
+const VER='10';
 // ---- profils : appris à chaque manche, gardés sur le téléphone
 let P={};try{P=JSON.parse(localStorage.getItem('bac_prof'))||{}}catch(e){}
 // ---- historique des parties, pour l'export
@@ -155,7 +155,61 @@ function adviceOpt(){
  const doubt=S.cur>=0&&(best<0||prob(B[S.cur])<=0||1-pc>(1-w)*(bp+OPT.m*(1-bp))+w*bs-(alive()==2?OPT.mar2:OPT.mar));
  let bluff=-1;if(!doubt&&S.roll<OPT.bf&&sum(S.hand)){let v0=-9;B.forEach((b,i)=>{if(i<=S.cur||b[1]>T||b[0]==B[best][0]||S.hand[b[0]])return;const q=prob(b);if(q<OPT.bmin)return;const v=(1-w)*q+w*surv(b,q)+OPT.agg*(i-S.cur)/65;if(v>v0){v0=v;bluff=i}})}
  return{best,doubt,bluff,next}}
+// ---- fin de partie à 2, 5 cartes ou moins : calcul complet
+/* Fin de partie à 2 : calcul des mains possibles de l'autre, de ses réponses et de la suite de la manche. */
+function FinSolver(tailF,BS,BK,TOT,SETS,opt){
+ const J=opt&&opt.J||3,NB=BS.length,CT=new Map(),HL={};
+ const C=(n,k)=>k<0||k>n?0:k===0?1:k===1?n:k===2?n*(n-1)/2:k===3?n*(n-1)*(n-2)/6:n*(n-1)*(n-2)*(n-3)/24*(k===4?1:(n-4)/5*(k===5?1:(n-5)/6));
+ const hands=n=>{if(HL[n])return HL[n];const o=[];for(let a=0;a<=n;a++)for(let b=0;b<=n-a;b++)for(let c=0;c<=n-a-b&&c<=8;c++){const d=n-a-b-c;if(d<=4)o.push([a,b,c,d])}return HL[n]=o};
+ function ctx(pub,hidMe,hidHis,set){const k=pub.join()+'|'+hidMe+'|'+hidHis+'|'+set;let c=CT.get(k);if(!c){if(CT.size>4000)CT.clear();c={pub,hidMe,hidHis,set,tot:hidMe+hidHis+pub[0]+pub[1]+pub[2]+pub[3],H:hands(hidHis),P:new Map()};c.n=0;while(c.n<NB&&BK[c.n]<=c.tot)c.n++;for(let b=c.n;b<NB;b++)if(BK[b]<=c.tot)c.n=b+1;CT.set(k,c)}return c}
+ // probabilité de chaque réponse de l'autre : même modèle que le simulateur, moyenné sur ses réglages possibles
+ function pi(c,hi,cur){const k=hi*70+cur+1;let r=c.P.get(k);if(r)return r;r=new Float64Array(c.n+1);const h=c.H[hi],p=c.pub,U=52-p[0]-p[1]-p[2]-p[3]-h[0]-h[1]-h[2]-h[3],base=[0,1,2].map(s=>h[s]+h[3]+p[s]+p[3]),K=[0,1,2].map(s=>TOT[s]+4-base[s]),H=c.hidMe;
+  let sd=(k*2654435761+97)>>>0;const R=()=>{sd=(sd+0x6D2B79F5)|0;let t=Math.imul(sd^(sd>>>15),1|sd);t=(t+Math.imul(t^(t>>>7),61|t))^t;return((t^(t>>>14))>>>0)/4294967296};
+  const S=SETS[c.set],cs=cur>=0?BS[cur]:-1,w=1/(S.length*J);const raw=new Float64Array(c.n);for(let b=Math.max(0,cur);b<c.n;b++)if(BK[b]<=c.tot)raw[b]=tailF(U,K[BS[b]],H,BK[b]-base[BS[b]]);
+  for(const a of S){const tv=a[2],q0=new Float64Array(c.n);for(let b=Math.max(0,cur);b<c.n;b++)q0[b]=BK[b]>c.tot?-1:BS[b]===cs?tailF(U,K[cs],H,BK[b]-base[cs]-tv):raw[b];
+   for(let j=0;j<J;j++){const nz=(q,s)=>q>0&&q<1?Math.min(1,Math.max(0,q+(s===2?a[8]:0)+a[3]*(R()+R()+R()-1.5)*2)):q;
+    let best=-1,bv=-9,bp=0;for(let b=cur+1;b<c.n;b++){if(q0[b]<0)continue;const q=nz(q0[b],BS[b]),v=q+a[1]*(b-cur)/65;if(v>bv){bv=v;best=b;bp=q}}
+    if(cur>=0){const pc=nz(q0[cur],cs);if(best<0||1-pc>bp+a[0]*(1-bp)){r[c.n]+=w;continue}
+     if(R()<a[7]){let x=cur+1;while(x<c.n&&BS[x]!==cs)x++;if(x<c.n&&q0[x]>.12)best=x}}
+    if(R()<a[4]){let v0=-9,x=-1;for(let b=cur+1;b<c.n;b++){const s=BS[b];if(q0[b]<0||s===BS[best]||h[s]>1||raw[b]<a[5])continue;const v=raw[b]+a[1]*(b-cur)/65;if(v>v0){v0=v;x=b}}if(x>=0)best=x}
+    r[best]+=w}}
+  if(opt.mix){const x=opt.mix,e=new Float64Array(c.n+1);let z=0;for(let b=cur+1;b<c.n&&b<cur+12;b++)if(raw[b]>.12&&BK[b]<=c.tot){e[b]=1;z++}let pd=cur>=0?1-raw[cur]:0;if(!z)pd=cur>=0?1:0;for(let b=0;b<=c.n;b++)r[b]=(1-x)*r[b]+x*(b===c.n?pd:z?(1-pd)*e[b]/z:0)}
+  c.P.set(k,r);return r}
+ // valeur (masse de probabilité de gagner la manche) à mon tour
+ function V(c,g,w,cur,depth){const H=c.H,s=BS[cur],k=BK[cur]-g[s];let m=0,d=0;for(let i=0;i<H.length;i++)if(w[i]>0){m+=w[i];if(H[i][s]+H[i][3]<k)d+=w[i]}
+  let best=d;if(d>=m*.97)return d;const lim=Math.min(c.n,cur+13);for(let b=cur+1;b<lim;b++){if(BK[b]>c.tot)continue;const v=Q(c,g,w,b,depth,best);if(v>best)best=v}return best}
+ // valeur d'une annonce b : il contredit, ou il surenchérit et je rejoue
+ function Q(c,g,w,b,depth,floor){const H=c.H,s=BS[b],k=BK[b]-g[s];let v=0,pass=0;const ps=[];for(let i=0;i<H.length;i++){if(!(w[i]>0)){ps.push(null);continue}const p=pi(c,i,b);ps.push(p);const d=w[i]*p[c.n];if(H[i][s]+H[i][3]>=k)v+=d;pass+=w[i]-d}
+  if(v+pass<=floor)return 0;if(depth<=0)return v+pass*.5;
+  let left=pass;for(let o=b+1;o<c.n;o++){let m=0;for(let i=0;i<H.length;i++)if(ps[i])m+=w[i]*ps[i][o];if(m<=0)continue;left-=m;if(m<pass*.02){v+=m*.5;continue}const w2=new Float64Array(H.length);for(let i=0;i<H.length;i++)if(ps[i])w2[i]=w[i]*ps[i][o];v+=V(c,g,w2,o,depth-1);if(v+left<=floor)return 0}
+  return v}
+ function solve(st){ // {hand,disc,pub,hidMe,hidHis,cur,log,set}
+  const {hand,disc,pub,cur}=st,av=TOT.map((t,c)=>t-hand[c]-disc[c]-pub[c]),c=ctx(pub.slice(),st.hidMe,st.hidHis,st.set),H=c.H,w=new Float64Array(H.length);let m=0;
+  for(let i=0;i<H.length;i++){let x=1;for(let q=0;q<4;q++)x*=C(av[q],H[i][q]);if(x>0)for(const l of st.log){const cc=ctx(l.pub,l.hidMe,st.hidHis,st.set);x*=Math.pow((opt.eps||.004)+pi(cc,i,l.cur)[l.bid],opt.tau||1)}w[i]=x;m+=x}
+  for(let i=0;i<w.length;i++)w[i]/=m;
+  const g=[0,1,2].map(s=>hand[s]+hand[3]+pub[s]+pub[3]),D=st.hidMe+st.hidHis>8?1:opt&&opt.depth||2;let vd=-1;if(cur>=0){vd=0;const s=BS[cur],k=BK[cur]-g[s];for(let i=0;i<w.length;i++)if(H[i][s]+H[i][3]<k)vd+=w[i]}
+  let best=-1,bv=-1,bn=0;const all=[];
+  if(vd<.995)for(let b=cur+1;b<c.n;b++){if(BK[b]>c.tot)continue;const s=BS[b];let raw=0;for(let i=0;i<w.length;i++)if(H[i][s]+H[i][3]+g[s]>=BK[b])raw+=w[i];if(raw<=0)continue;
+   let v=Q(c,g,w,b,D,-1);if(v>bv+1e-9){bv=v;best=b;bn=0}all.push([b,0,v]);
+   const good=hand[s]+hand[3],bad=st.hidMe-good,mx=Math.min(good,bad);if(!hand[s]||mx<1||opt&&opt.noshow)continue;
+   for(const n of mx>1?[1,mx]:[1]){const h=hand.slice(),p2=pub.slice();for(let j=0;j<n;j++){const x=h[s]?s:3;h[x]--;p2[x]++}for(let j=0;j<n;j++){let x=-1;for(let q=0;q<3;q++)if(q!==s&&h[q]&&(x<0||h[q]<h[x]))x=q;h[x]--}
+    const c2=ctx(p2,st.hidMe-n,st.hidHis,st.set);v=0;for(const dr of hands(n)){const w2=new Float64Array(H.length);let mm=0;for(let i=0;i<H.length;i++)if(w[i]>0){let x=w[i],t=0;for(let q=0;q<4;q++){const a=av[q]-H[i][q];x*=C(a,dr[q]);t+=a}x/=C(t,n);w2[i]=x;mm+=x}if(mm<=0)continue;const hh=h.map((x,q)=>x+dr[q]);v+=Q(c2,[0,1,2].map(q=>hh[q]+hh[3]+p2[q]+p2[3]),w2,b,mm>.04?D-1:0,-1)}
+    all.push([b,n,v]);if(v>bv+.002){bv=v;best=b;bn=n}}}
+  return{doubt:cur>=0&&(best<0||vd>=bv),best,n:bn,v:bv,vd,all}}
+ return{solve,ctx,pi,hands}}
+const FSETS=[[[0.228,0.4,0.12,0.147,0,0.28,0,0,0.019],[0.086,0.042,0.72,0.057,0.585,0.475,0,0.589,0.038],[0.32,0.376,0.038,0.033,0.169,0.61,0,0,0.2],[0.469,0.155,0.143,0.104,0,0.34,0.078,0,0.014],[0.408,0.003,0.105,0.113,0.556,0.295,0,0.262,0.179],[0.05,0.224,0.22,0.045,0,0.259,0,0.38,0.073],[0.113,0.343,0.035,0.152,0.278,0.506,0,0.593,0.022],[0.023,0.474,0.383,0.106,0.572,0.266,0,0,-0.024],[0.273,0.449,0.067,0.022,0,0.629,0,0,0.072],[0.085,0.496,0.076,0.041,0,0.596,0.758,0,0.112],[0.006,0.242,0.046,0.167,0.09,0.474,0,0,0.04],[0.313,0.035,0.14,0.076,0,0.612,0.346,0,0.115],[0.205,0.253,0.023,0.096,0,0.6,0,0.384,0.004],[0.335,0.333,0.377,0.126,0.406,0.283,0,0.096,0.08],[0.085,0.55,0.34,0.073,0,0.685,0.259,0,-0.013],[0.195,0.026,0.328,0.079,0.452,0.55,0,0,-0.011],[0.24,0.469,0.261,0.123,0.56,0.859,0.684,0,0.127],[0.203,-0.027,0.438,0.087,0.356,0.524,0,0.337,0.139],[0.207,0.176,0.425,0.136,0.355,0.613,0.128,0,-0.009],[0.143,0.438,0.178,0.048,0.286,0.274,0,0.121,0.134],[0.119,0.278,0.176,0.108,0.42,0.816,0.272,0.75,0.059],[0.13,0.249,0.184,0.033,0.547,0.657,0,0.851,0.141],[0.245,0.318,0.109,0.013,0.406,0.138,0,0.848,0.105],[0.268,0.404,0.131,0.011,0.098,0.536,0.235,0.785,0.077],[0.518,0.074,0.046,0.038,0.516,0.87,0,0.85,0.142],[0.071,0.401,0.282,0.116,0,0.852,0,0.481,0.001],[0.183,0.539,0.027,0.171,0.456,0.564,0,0.01,0.051],[0.35,0.073,0.452,0.098,0,0.819,0,0.363,0.0],[0.123,0.224,0.501,0.172,0.083,0.686,0.78,0,0.019],[0.139,0.006,0.091,0.097,0,0.304,0,0.466,0.068],[0.228,0.4,0,0.147,0,0.28,0,0,0.019],[0.32,0.376,0,0.033,0.169,0.61,0,0,0.2],[0.408,0.003,0,0.113,0.556,0.295,0,0.262,0.179],[0.113,0.343,0,0.152,0.278,0.506,0,0.593,0.022],[0.273,0.449,0,0.022,0,0.629,0,0,0.072],[0.006,0.242,0,0.167,0.09,0.474,0,0,0.04],[0.205,0.253,0,0.096,0,0.6,0,0.384,0.004],[0.085,0.55,0,0.073,0,0.685,0.259,0,-0.013],[0.24,0.469,0,0.123,0.56,0.859,0.684,0,0.127],[0.207,0.176,0,0.136,0.355,0.613,0.128,0,-0.009],[0.119,0.278,0,0.108,0.42,0.816,0.272,0.75,0.059],[0.245,0.318,0,0.013,0.406,0.138,0,0.848,0.105],[0.518,0.074,0,0.038,0.516,0.87,0,0.85,0.142],[0.183,0.539,0,0.171,0.456,0.564,0,0.01,0.051],[0.123,0.224,0,0.172,0.083,0.686,0.78,0,0.019]],[[0.043,0.535,0.626,0.111,0.112,0.866,0,0,0.105],[0.086,0.082,0.367,0.022,0,0.238,0,0.763,-0.0],[0.72,0.209,0.102,0.035,0.23,0.822,0,0.027,-0.046],[0.255,0.325,0.404,0.034,0,0.819,0,0,-0.033],[0.294,0.548,0.21,0.114,0.025,0.812,0,0,0.035],[0.297,-0.002,0.091,0.072,0.24,0.219,0,0.592,0.092],[0.345,0.144,0.422,0.011,0.155,0.258,0.164,0,-0.022],[0.158,0.148,0.121,0.176,0,0.868,0.835,0.853,-0.011],[0.159,0.479,0.501,0.145,0,0.519,0.033,0.571,-0.037],[0.456,0.283,0.165,0.167,0,0.82,0.632,0.168,-0.024],[0.459,-0.009,0.536,0.1,0.08,0.34,0,0,-0.037],[0.448,-0.045,0.541,0.083,0,0.871,0,0.582,0.062],[0.219,-0.049,0.524,0.087,0,0.488,0,0,-0.05],[0.152,-0.021,0.476,0.039,0.046,0.493,0.678,0,-0.027],[0.01,-0.011,0.611,0.171,0,0.802,0,0,0.003],[0.547,0.179,0.065,0.078,0,0.651,0.243,0,-0.02],[0.025,0.205,0.394,0.081,0,0.274,0.42,0,0.067],[0.19,0.121,0.026,0.148,0.212,0.226,0,0.324,-0.0],[0.405,-0.003,0.173,0.031,0,0.218,0,0,0.121],[0.358,0.341,0.227,0.111,0,0.303,0.897,0,0.008],[0.171,0.187,0.282,0.087,0,0.525,0,0.405,-0.049],[0.544,0.202,0.168,0.091,0.102,0.581,0,0.188,-0.029],[0.361,0.353,0.05,0.108,0.472,0.896,0.672,0.916,0.114],[0.121,0.077,0.21,0.082,0.05,0.784,0.522,0.125,0.047],[0.137,0.425,0.796,0.045,0,0.194,0,0,-0.042],[0.053,0.497,0.359,0.093,0,0.556,0,0.077,0.046],[0.01,0.412,0.276,0.17,0,0.424,0.283,0.802,0.038],[0.273,0.386,0.258,0.034,0,0.407,0.103,0,-0.021],[0.304,0.535,0.412,0.021,0.569,0.706,0,0,0.027],[0.287,0.273,0.255,0.162,0,0.144,0,0,0.069],[0.043,0.535,0,0.111,0.112,0.866,0,0,0.105],[0.72,0.209,0,0.035,0.23,0.822,0,0.027,-0.046],[0.294,0.548,0,0.114,0.025,0.812,0,0,0.035],[0.345,0.144,0,0.011,0.155,0.258,0.164,0,-0.022],[0.159,0.479,0,0.145,0,0.519,0.033,0.571,-0.037],[0.459,-0.009,0,0.1,0.08,0.34,0,0,-0.037],[0.219,-0.049,0,0.087,0,0.488,0,0,-0.05],[0.01,-0.011,0,0.171,0,0.802,0,0,0.003],[0.025,0.205,0,0.081,0,0.274,0.42,0,0.067],[0.405,-0.003,0,0.031,0,0.218,0,0,0.121],[0.171,0.187,0,0.087,0,0.525,0,0.405,-0.049],[0.361,0.353,0,0.108,0.472,0.896,0.672,0.916,0.114],[0.137,0.425,0,0.045,0,0.194,0,0,-0.042],[0.01,0.412,0,0.17,0,0.424,0.283,0.802,0.038],[0.304,0.535,0,0.021,0.569,0.706,0,0,0.027]]];
+const TT=new Float64Array(53*25*6*8).fill(-1);
+function tx(u,K,D,k){if(k<=0)return 1;if(D<=0||u<=0||K<=0)return 0;const a=Math.floor(k),f=k-a,g=n=>{if(n<=0)return 1;if(n>D)return 0;const i=((u*25+K)*6+D)*8+n;return TT[i]<0?TT[i]=tail(u,K,D,n):TT[i]},x=g(a);return f?x*(1-f)+g(a+1)*f:x}
+const FIN=FinSolver(tx,B.map(b=>b[0]),B.map(b=>b[1]),TOT,FSETS,{depth:2,mix:.35});
+const finOn=()=>alive()==2&&S.pl[0].l>0&&S.hs<=5&&sum(S.hand)>0&&sum(S.hand)==S.hs-S.shown&&hidden()>0;
+let FK='',FR=null;
+function finRes(){const his=hidden(),me=sum(S.hand),log=(S.flog||[]).filter(l=>total()-l.hidMe-sum(l.pub)==his),st={hand:[...S.hand],disc:[...S.disc],pub:[...S.table],hidMe:me,hidHis:his,cur:S.cur,log,set:kind(prof(nxt(0)))==2?0:1},k=JSON.stringify(st);if(k!=FK){FR=FIN.solve(st);FK=k}return FR}
+const finShow=(r,i)=>{let v=-1,n=0;r.all.forEach(a=>{if(a[0]==i&&a[2]>v+(a[1]?.002:0)){v=a[2];n=a[1]}});return n};
+function adviceFin(){const r=finRes(),isB=i=>!S.hand[B[i][0]]&&prob(B[i])<1-1e-9;let best=r.best,bluff=-1;
+ if(!r.doubt&&best>=0&&isB(best)){let v=-1,alt=-1;r.all.forEach(a=>{if(!isB(a[0])&&a[2]>v){v=a[2];alt=a[0]}});if(alt>=0){bluff=best;best=alt}}
+ return{best,doubt:r.doubt,bluff,next:nxt(0)}}
 function advice(){
+ if(finOn())return adviceFin();
  if(opt3())return adviceOpt();
  const two=alive()==2,[m,ag,tr]=tune(),cf=conf(),sup=[0,0,0];
  S.pl.forEach((p,i)=>{if(i&&p.l>0&&p.s>=0)sup[p.s]+=tr*cf[p.s]});
@@ -167,9 +221,9 @@ function advice(){
  if(!doubt&&min<=1&&S.roll<.5&&sum(S.hand)){let v0=-9;B.forEach((b,i)=>{if(i<=S.cur||b[1]>total()||b[0]==B[best][0]||S.hand[b[0]])return;const p=prob(b);if(p<min)return;const v=p+ag*(i-S.cur)/65;if(v>v0){v0=v;bluff=i}})}
  return{best,doubt,bluff,next}}
 // ---- manches
-function deal(){if(S.log)S.log.manches.push({manche:S.round,cartes_chacun:S.hs,commence:S.pl[S.start].n,tours:[]});S.hand=Z();S.table=Z();S.disc=Z();S.cur=-1;S.who=-1;S.shown=0;S.more=false;S.turn=S.start;S.roll=Math.random();S.pl.forEach(p=>p.s=-1);S.ph=S.pl[0].l>0?'hand':'play'}
-function bid(i,bl){learn(S.turn,false);rd().tours.push({joueur:S.pl[S.turn].n,annonce:nm(B[i]),chance_vue_de_la_table:Math.round(pub(B[i])*100),...(S.turn?{}:{ma_main:named(S.hand),ma_chance:Math.round(prob(B[i])*100),bluff:!!bl||(S.hand[B[i][0]]==0&&prob(B[i])<1-1e-9)})});S.cur=i;S.who=S.turn;S.pl[S.turn].s=B[i][0];S.more=false;const me=S.turn==0;S.turn=nxt(S.turn);S.roll=Math.random();S.bl=!!bl||(S.hand[B[i][0]]==0&&prob(B[i])<1-1e-9);
- if(me){const s=B[i][0],g=S.hand[s]+S.hand[3];if(g){S.ph='show';S.n=S.bl?0:opt3()?toShow(s,prob(B[i])):prob(B[i])<safe()?Math.min(g,sum(S.hand)-g):0}}}
+function deal(){S.flog=[];if(S.log)S.log.manches.push({manche:S.round,cartes_chacun:S.hs,commence:S.pl[S.start].n,tours:[]});S.hand=Z();S.table=Z();S.disc=Z();S.cur=-1;S.who=-1;S.shown=0;S.more=false;S.turn=S.start;S.roll=Math.random();S.pl.forEach(p=>p.s=-1);S.ph=S.pl[0].l>0?'hand':'play'}
+function bid(i,bl){const fr=!S.turn&&finOn()?finRes():null;learn(S.turn,false);if(S.turn&&alive()==2)(S.flog=S.flog||[]).push({cur:S.cur,bid:i,pub:[...S.table],hidMe:sum(S.hand)});rd().tours.push({joueur:S.pl[S.turn].n,annonce:nm(B[i]),chance_vue_de_la_table:Math.round(pub(B[i])*100),...(S.turn?{}:{ma_main:named(S.hand),ma_chance:Math.round(prob(B[i])*100),bluff:!!bl||(S.hand[B[i][0]]==0&&prob(B[i])<1-1e-9)})});S.cur=i;S.who=S.turn;S.pl[S.turn].s=B[i][0];S.more=false;const me=S.turn==0;S.turn=nxt(S.turn);S.roll=Math.random();S.bl=!!bl||(S.hand[B[i][0]]==0&&prob(B[i])<1-1e-9);
+ if(me){const s=B[i][0],g=S.hand[s]+S.hand[3];if(g){S.ph='show';S.n=S.bl?0:fr?finShow(fr,i):opt3()?toShow(s,prob(B[i])):prob(B[i])<safe()?Math.min(g,sum(S.hand)-g):0}}}
 function plan(){ // quelles cartes montrer / jeter
  const s=B[S.cur][0],show=Z(),bad=Z(),h=[...S.hand];for(let j=0;j<S.n;j++){const c=h[s]?s:3;h[c]--;show[c]++}
  const sw=Math.min(S.n,sum(S.hand)-S.hand[s]-S.hand[3]);
@@ -194,7 +248,7 @@ let err='';
 function board(best){const T=total(),all=B.map((b,i)=>i).filter(i=>i>S.cur&&B[i][1]<=T&&prob(B[i])>0),vis=S.more?all:all.slice(0,24);
  return `<div id="board">${vis.map(i=>{const b=B[i],p=prob(b);return `<button class="q${p<.35?' low':''}${i==best?' best':''}" style="--k:var(${KC[b[0]]})" data-a="bid" data-i="${i}" aria-label="${nm(b)}, ${pct(p)}"><b>${b[1]} ${L[b[0]]}</b><i>${pct(p)}</i></button>`}).join('')}</div>${all.length>24&&!S.more?btn('more','Voir les annonces plus hautes','wide sm'):''}`}
 const pd=p=>p==S.pl[0]?'tu perds':esc(p.n)+' perd';
-const right=c=>pct(1-prob(c));
+const right=c=>pct(finOn()&&S.turn==0&&c===B[S.cur]?finRes().vd:1-prob(c));
 const note=(b,c)=>{const p=prob(b),o=tbl(),v=b[0]==2||c&&c[0]==2;let t='';if(c&&p<.35)t+=`<p class="risk">Annonce risquée. En contredisant, tu as ${right(c)} de chances d'avoir raison.</p>`;if(v&&o.n[2]>=3)t+=`<p class="risk">À votre table, ${o.n[2]-o.y[2]} annonces de vides contredites sur ${o.n[2]} étaient fausses.</p>`;return t};
 const V={
  data:()=>{const n=Object.keys(J).length,m=mine().length;return `<h2 style="margin-top:4px">Exporter mes données</h2><p>${m} profil${m>1?'s':''} et ${n} partie${n>1?'s':''} : annonces, contradictions, tes mains, qui a perdu et gagné.</p>${n?'':'<p class="leg" style="margin-top:8px">Les parties sont enregistrées à partir de maintenant.</p>'}<button class="btn main wide" id="dl">Télécharger le fichier</button><button class="btn wide" id="cp">Copier tout le texte</button><p class="leg" id="msg" role="status" style="margin-top:10px"></p>${btn('setup','Retour','wide')}`},
