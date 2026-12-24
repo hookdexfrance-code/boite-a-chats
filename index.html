@@ -60,6 +60,7 @@ button:disabled{opacity:.35}
 .picks{display:flex;flex-wrap:wrap;gap:8px}.picks .pick{flex:1 1 28%}
 .leg{color:var(--dim);font-size:14px;margin-bottom:8px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.warn{color:#ffb39c;margin-top:8px}.seat{display:flex;flex-wrap:wrap;align-items:center;column-gap:10px;width:100%;min-height:52px;text-align:left;background:var(--card);border-radius:11px;padding:8px 14px;margin-top:8px}.seat b{font-size:17px}.seat span{color:var(--dim);font-size:14px;flex:1}.seat em{font-style:normal;color:var(--kraft);font-size:14px}
+.tips{padding-left:20px}.tips li{margin-bottom:6px}.ln{display:grid;grid-template-columns:1fr auto 74px;column-gap:8px;align-items:baseline;margin-top:10px}.ln small{color:var(--dim);font-size:13px;text-align:right}.ln .bar{grid-column:1/-1;margin:4px 0 0;height:8px;background:var(--card)}.ln .bar i{border-radius:4px}
 .pf{background:var(--card);border-radius:12px;padding:12px;margin-bottom:10px}.pf strong{font-size:19px;margin-right:8px}.pf span{color:var(--kraft)}.bar{display:flex;height:10px;border-radius:5px;overflow:hidden;margin:8px 0 6px;gap:2px}
 footer{color:var(--dim);font-size:13px;margin-top:26px}
 </style>
@@ -74,7 +75,7 @@ const B=[];for(let k=1;k<=26;k++){B.push([0,k],[1,k]);if(k%2==0)B.push([2,k/2])}
 const Z=()=>[0,0,0,0],sum=a=>a.reduce((x,y)=>x+y,0);
 const fresh=()=>({ph:'setup',pl:[{n:'Moi',w:0},{n:'Player 1',w:0},{n:'Player 2',w:0}],lives:1,roll:1,start:0,hs:6,round:1,hand:Z(),table:Z(),disc:Z(),cur:-1,who:-1,turn:0,shown:0,more:false});
 let S=fresh(),H=[];try{const o=JSON.parse(localStorage.getItem('bac2'));if(o&&o.ph&&o.pl)S=Object.assign(fresh(),o)}catch(e){}
-const VER='6';
+const VER='7';
 // ---- profils : appris à chaque manche, gardés sur le téléphone
 let P={};try{P=JSON.parse(localStorage.getItem('bac_prof'))||{}}catch(e){}
 // ---- historique des parties, pour l'export
@@ -82,11 +83,34 @@ let J={};try{J=JSON.parse(localStorage.getItem('bac_log'))||{}}catch(e){}
 const rd=()=>S.log&&S.log.manches.length?S.log.manches[S.log.manches.length-1]:{tours:[]};
 const named=a=>({vivants:a[0],morts:a[1],vides:a[2],jokers:a[3]});
 function keep(){if(!S.log||!S.log.manches.some(m=>m.tours.length))return;J[S.log.id]=S.log;const k=Object.keys(J).sort();while(k.length>300)delete J[k.shift()]}
+const z3=a=>({risquee:a[0],moyenne:a[1],sure:a[2]});
+const detail=o=>({annonces:o.bids,vivants:o.st[0],morts:o.st[1],vides:o.st[2],ses_annonces:z3(o.risk),annonces_vues:z3(o.see),a_contredit:z3(o.dbt),m_a_contredit:o.me,manches_perdues:o.lost,manches_jouees:o.rounds,premieres_annonces:o.open});
 function dump(){return JSON.stringify({application:'Boîte à Chats',version:VER,exporte_le:new Date().toISOString(),
- profils:mine().map(k=>{const p=P[k];return{prenom:p.n,type:about(p),credule:Math.round(p.ty[0]*100),normal:Math.round(p.ty[1]*100),mefiant:Math.round(p.ty[2]*100),tours_observes:p.obs,manches:p.r,parties:p.g,parties_gagnees:p.w,a_contredit:p.d,contredit_avec_raison:p.dok,annonces_contredites:p.c,annonces_fausses:p.cf}}),
+ profils:mine().map(k=>{const p=P[k];return{prenom:p.n,type:about(p),credule:Math.round(p.ty[0]*100),normal:Math.round(p.ty[1]*100),mefiant:Math.round(p.ty[2]*100),tours_observes:p.obs,manches:p.r,parties:p.g,parties_gagnees:p.w,a_contredit:p.d,contredit_avec_raison:p.dok,annonces_contredites:p.c,annonces_fausses:p.cf,detail:detail(deep(p))}}),
  parties:Object.keys(J).sort().map(k=>{const{id,...g}=J[k];return g})},null,1)}
+// détail d'un joueur, tiré de l'historique des parties
+function deep(p){const k=key(p.n),o={g:0,bids:0,st:[0,0,0],risk:[0,0,0],see:[0,0,0],dbt:[0,0,0],open:{},lost:0,rounds:0,me:0,sum:0};
+ const zone=x=>x<35?0:x<65?1:2,st=a=>/vivant/.test(a)?0:/mort/.test(a)?1:2;
+ for(const id in J){if(p.t&&+id<p.t)continue;const g=J[id];if(!g.joueurs.some(n=>key(n)==k))continue;o.g++;
+  for(const m of g.manches){let last=null;if(m.tours.some(t=>key(t.joueur)==k))o.rounds++;if(m.perdant&&key(m.perdant)==k)o.lost++;
+   m.tours.forEach((t,i)=>{const his=key(t.joueur)==k;
+    if(his&&last!=null){const z=zone(last);o.see[z]++;if(t.contredit){o.dbt[z]++;if(t.annonce_de==g.joueurs[0])o.me++}}
+    if(t.annonce){last=t.chance_vue_de_la_table;if(his){o.bids++;o.st[st(t.annonce)]++;o.risk[zone(last)]++;o.sum+=last;if(!i)o.open[t.annonce]=(o.open[t.annonce]||0)+1}}})}}
+ return o}
+const pc=(a,b)=>Math.round(a/b*100);
+const trust=p=>p.obs<10?'faible, il faut plus de parties':p.obs<40?'moyenne':'bonne';
+function tips(p,o){const n=esc(p.n),t=[],k=kind(p);if(p.obs<6)return['Pas encore assez de tours observés pour un conseil sûr.'];
+ t.push(k==2?`Ne bluffe pas quand ${n} joue juste après toi.`:k==0?`Tu peux tenter des bluffs osés quand ${n} joue juste après toi.`:`Quand ${n} joue après toi, bluffe seulement si l'annonce a de bonnes chances d'être vraie.`);
+ if(p.d>=4&&p.dok/p.d<.7)t.push(`${n} contredit parfois à tort (${p.d-p.dok} fois sur ${p.d}). Quand tu as vraiment les cartes, annonce un peu plus haut.`);
+ if(p.d>=3&&p.dok/p.d>=.8)t.push(`Quand ${n} contredit, c'est presque toujours juste : évite les annonces trop hautes juste avant.`);
+ if(p.c>=4&&p.cf/p.c<=.5)t.push(`Ne contredis pas trop vite : ses annonces contredites étaient vraies ${p.c-p.cf} fois sur ${p.c}.`);
+ if(p.c>=4&&p.cf/p.c>=.7)t.push(`Ses annonces contredites sont souvent fausses (${p.cf} sur ${p.c}).`);
+ if(o.bids>=12){const m=o.st.indexOf(Math.max(...o.st));if(o.st[m]/o.bids>=.5)t.push(`${n} annonce surtout des ${W[m]} (${pc(o.st[m],o.bids)}\u00a0%).`);
+  if(o.risk[0]/o.bids>=.3)t.push(`${n} fait beaucoup d'annonces risquées (${pc(o.risk[0],o.bids)}\u00a0%).`)}
+ return t}
+const line=(t,a,b,c='--kraft')=>`<div class="ln"><span>${t}</span><b>${b?`${pc(a,b)}\u00a0%`:'–'}</b><small>${b?(b==100&&c!='--kraft'&&/^(Créd|Norm|Méf)/.test(t)?'':`${a} sur ${b}`):'à venir'}</small><div class="bar"><i style="width:${b?pc(a,b):0}%;background:var(${c})"></i></div></div>`;
 const key=n=>n.trim().toLowerCase(),dflt=n=>/^(joueur|player) \d( bis)*$/i.test(n.trim())||!n.trim();
-const newP=n=>({n:n.trim(),ty:[.25,.5,.25],obs:0,g:0,r:0,w:0,d:0,dok:0,c:0,cf:0});
+const newP=n=>({t:Date.now(),n:n.trim(),ty:[.25,.5,.25],obs:0,g:0,r:0,w:0,d:0,dok:0,c:0,cf:0});
 const prof=i=>P[key(S.pl[i].n)]||(P[key(S.pl[i].n)]=newP(S.pl[i].n));
 // chance de contredire selon le type (crédule, normal, méfiant) et la chance que l'annonce soit vraie
 const LT=[[.652,.296,.19,.149,.079,.023,.005,.001,.001,.001],[.829,.569,.416,.362,.222,.104,.029,.011,.005,.001],[.96,.89,.804,.753,.566,.374,.126,.057,.039,.005]];
@@ -153,10 +177,16 @@ const V={
  data:()=>{const n=Object.keys(J).length,m=mine().length;return `<h2 style="margin-top:4px">Exporter mes données</h2><p>${m} profil${m>1?'s':''} et ${n} partie${n>1?'s':''} : annonces, contradictions, tes mains, qui a perdu et gagné.</p>${n?'':'<p class="leg" style="margin-top:8px">Les parties sont enregistrées à partir de maintenant.</p>'}<button class="btn main wide" id="dl">Télécharger le fichier</button><button class="btn wide" id="cp">Copier tout le texte</button><p class="leg" id="msg" role="status" style="margin-top:10px"></p>${btn('setup','Retour','wide')}`},
  pick:()=>{const nw=S.pick>=S.pl.length,f=free();return `<h2 style="margin-top:4px">${nw?'Nouveau joueur':'Changer '+esc(seat(S.pick))}</h2><p class="leg">${f.length?'Touche un de tes profils.':"Tu n'as pas de profil libre. Crée-en un, ou joue sans profil."}</p>${f.map(k=>`<button class="seat" data-a="use" data-k="${esc(k)}"><b>${esc(P[k].n)}</b><span>${psum(P[k])}</span></button>`).join('')}${btn('use','Player '+S.pick+' (sans profil)','wide')}${btn('newp','Ajouter un profil','wide')}${!nw&&S.pl.length>2?btn('del','Retirer ce joueur','wide',`data-i="${S.pick}"`):''}${btn('setup','Retour','wide')}`},
  newp:()=>`<h2 style="margin-top:4px">Ajouter un profil</h2><div class="name"><input id="nn" maxlength="12" placeholder="Prénom" aria-label="Prénom" autocomplete="off" enterkeyhint="done"></div>${err?`<p class="warn">${err}</p>`:''}${btn('create','Créer le profil','main wide')}${btn('back','Retour','wide')}`,
- prof:()=>`<h2 style="margin-top:4px">Profils</h2><p class="leg">L'appli observe quand chacun contredit ou laisse passer, et adapte ses conseils.</p>${Object.keys(P).filter(k=>!dflt(P[k].n)).map(k=>{const p=P[k];return `<div class="pf"><strong>${esc(p.n)}</strong><span>${about(p)}</span>
-  <div class="bar" aria-hidden="true"><i style="flex:${p.ty[0]};background:var(--v)"></i><i style="flex:${p.ty[1]};background:var(--m)"></i><i style="flex:${p.ty[2]};background:var(--b)"></i></div>
-  <p class="leg">Crédule ${Math.round(p.ty[0]*100)}\u00a0%, normal ${Math.round(p.ty[1]*100)}\u00a0%, méfiant ${Math.round(p.ty[2]*100)}\u00a0%</p>
-  <p>Parties : ${p.g}, gagnées : ${p.w}<br>A contredit ${p.d} fois, avec raison ${p.dok} fois<br>Annonces contredites : ${p.c}, dont fausses : ${p.cf}</p>${btn('forget','Oublier ce profil','sm',`data-k="${esc(k)}" style="margin-top:8px"`)}</div>`}).join('')||'<p>Aucun profil pour le moment.</p>'}${btn('newp','Ajouter un profil','main wide')}${btn('setup','Retour','wide')}`,
+ prof:()=>`<h2 style="margin-top:4px">Profils</h2><p class="leg">Touche un profil pour voir le détail.</p>${mine().map(k=>{const p=P[k];return `<button class="seat" data-a="one" data-k="${esc(k)}"><b>${esc(p.n)}</b><span>${psum(p)}</span><em>Détail</em></button>`}).join('')||'<p>Aucun profil pour le moment.</p>'}${btn('newp','Ajouter un profil','main wide')}${btn('setup','Retour','wide')}`,
+ one:()=>{const p=P[S.k];if(!p)return V.prof();const o=deep(p),n=esc(p.n),op=Object.entries(o.open).sort((a,b)=>b[1]-a[1])[0];
+  return `<div class="say"><strong>${n}</strong>${about(p)[0].toUpperCase()+about(p).slice(1)}.<br>Fiabilité du profil : ${trust(p)} (${p.obs} tour${p.obs>1?'s':''} observé${p.obs>1?'s':''}).</div>
+  <h2>Comment jouer contre ${n}</h2><ul class="tips">${tips(p,o).map(t=>`<li>${t}</li>`).join('')}</ul>
+  <h2>Caractère</h2>${line('Crédule',Math.round(p.ty[0]*100),100,'--v')}${line('Normal',Math.round(p.ty[1]*100),100,'--m')}${line('Méfiant',Math.round(p.ty[2]*100),100,'--b')}
+  <h2>Résultats</h2>${line('Parties gagnées',p.w,p.g)}${line('Contredit quand c\'est possible',p.d,p.obs)}${line('Contredit avec raison',p.dok,p.d)}${line('Annonces contredites qui étaient fausses',p.cf,p.c)}
+  <h2>Quand ${n} contredit</h2><p class="leg">Selon la chance que l'annonce soit vraie, vue de la table.</p>${line('Annonce risquée (moins de 35\u00a0%)',o.dbt[0],o.see[0])}${line('Annonce moyenne (35 à 65\u00a0%)',o.dbt[1],o.see[1])}${line('Annonce sûre (plus de 65\u00a0%)',o.dbt[2],o.see[2])}
+  <h2>Ce que ${n} annonce</h2>${line('Chats vivants',o.st[0],o.bids,'--v')}${line('Chats morts',o.st[1],o.bids,'--m')}${line('Boîtes vides',o.st[2],o.bids,'--b')}${line('Annonces risquées',o.risk[0],o.bids)}${line('Annonces sûres',o.risk[2],o.bids)}
+  <p class="leg" style="margin-top:12px">${o.bids?`En moyenne, ses annonces ont ${Math.round(o.sum/o.bids)}\u00a0% de chances d'être vraies, vues de la table.${op?` Son départ préféré : ${op[0]}.`:''} T'a contredit ${o.me} fois. Manches perdues : ${o.lost} sur ${o.rounds}.`:'Ces deux dernières parties se remplissent avec les prochaines parties.'}</p>
+  ${btn('prof','Retour aux profils','main wide')}${btn('forget','Supprimer ce profil','wide',`data-k="${esc(S.k)}"`)}`},
  setup:()=>`<h2 style="margin-top:4px">Joueurs <small>dans l'ordre du tour</small></h2><div class="seat"><b>Moi</b></div>${S.pl.map((p,i)=>i?`<button class="seat" data-a="pick" data-i="${i}"><b>${esc(p.n)}</b><span>${dflt(p.n)?'sans profil':psum(prof(i))}</span><em>Changer</em></button>`:'').join('')}
   ${S.pl.length<6?btn('pick','Nouveau joueur','wide',`data-i="${S.pl.length}"`):''}
   <h2>Profils</h2><div class="two">${btn('newp','Ajouter un profil')}${btn('prof','Voir les profils')}</div>${btn('data','Exporter toutes mes données','wide')}
@@ -175,7 +205,7 @@ const V={
  next:()=>{const p=S.pl[S.loser];return strip()+`<div class="say"><strong>${S.loser==0?(p.l>0?'Tu perds une vie':'Tu es éliminé'):esc(p.n)+(p.l>0?' perd une vie':' est éliminé')}</strong>Manche ${S.round} : mélangez tout et distribuez.${step('hs',S.hs,S.hs>1?'cartes chacun':'carte chacun')}${btn('deal','Lancer la manche '+S.round,'main wide')}</div><h2>Qui commence ?</h2>${starters()}`},
  over:()=>{const p=S.pl.find(p=>p.l>0);return strip()+`<div class="say"><strong>${p==S.pl[0]?'Tu gagnes la partie !':esc(p.n)+' gagne la partie !'}</strong>${btn('again','Rejouer avec les mêmes','main wide')}${btn('setup','Changer les joueurs','wide')}</div><h2>Parties gagnées</h2><div class="pls">${S.pl.map(p=>`<div class="pl"><b>${esc(p.n)}</b><span>${p.w}</span></div>`).join('')}</div>`}
 };
-function render(){$('app').innerHTML=V[S.ph]()+(['setup','over','prof','pick','newp','data'].includes(S.ph)?'':btn('setup','Arrêter et refaire une partie','wide sm','style="margin-top:28px"'));$('undo').disabled=!H.length;keep();try{localStorage.setItem('bac_log',JSON.stringify(J))}catch(e){}try{localStorage.setItem('bac_prof',JSON.stringify(P));localStorage.setItem('bac2',JSON.stringify(S))}catch(e){}}
+function render(){$('app').innerHTML=V[S.ph]()+(['setup','over','prof','pick','newp','data','one'].includes(S.ph)?'':btn('setup','Arrêter et refaire une partie','wide sm','style="margin-top:28px"'));$('undo').disabled=!H.length;keep();try{localStorage.setItem('bac_log',JSON.stringify(J))}catch(e){}try{localStorage.setItem('bac_prof',JSON.stringify(P));localStorage.setItem('bac2',JSON.stringify(S))}catch(e){}}
 function newGame(){S.log=null;const seen={};S.pl.forEach((p,i)=>{p.n=p.n.trim()||(i?'Player '+i:'Moi');while(seen[key(p.n)])p.n+=' bis';seen[key(p.n)]=1;p.l=S.lives;if(i){if(dflt(p.n))P[key(p.n)]=newP(p.n);else prof(i)}});S.hs=6;S.round=1;S.log={id:Date.now(),date:new Date().toISOString(),joueurs:S.pl.map(p=>p.n),vies:S.lives,manches:[],gagnant:null};deal();awake()}
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const A={
@@ -185,14 +215,14 @@ const A={
  newp:()=>{err='';S.from=S.ph;S.ph='newp'},back:()=>S.ph=S.from,
  create:()=>{const n=$('nn').value.trim();if(!n||dflt(n)||key(n)=='moi'){err='Écris un prénom.';return}if(P[key(n)]){err=esc(n)+' a déjà un profil.';return}err='';P[key(n)]=newP(n);if(S.from=='pick')A.use({k:key(n)});else S.ph=S.from},
  lives:d=>S.lives=clamp(S.lives+ +d.d,1,3),start:d=>S.start=+d.i,adv:d=>S.adv=+d.i,go:newGame,
- again:()=>{S.start=S.loser;newGame()},setup:()=>S.ph='setup',prof:()=>S.ph='prof',data:()=>S.ph='data',forget:d=>{delete P[d.k];S.pl.forEach((p,i)=>{if(i&&key(p.n)==d.k)p.n='Player '+i})},use:d=>{S.pl[S.pick]={n:d.k?P[d.k].n:'Player '+S.pick,w:0};S.ph='setup'},play:()=>S.ph='play',more:()=>S.more=true,
+ again:()=>{S.start=S.loser;newGame()},setup:()=>S.ph='setup',prof:()=>S.ph='prof',one:d=>{S.k=d.k;S.ph='one'},data:()=>S.ph='data',forget:d=>{delete P[d.k];S.ph='prof';S.pl.forEach((p,i)=>{if(i&&key(p.n)==d.k)p.n='Player '+i})},use:d=>{S.pl[S.pick]={n:d.k?P[d.k].n:'Player '+S.pick,w:0};S.ph='setup'},play:()=>S.ph='play',more:()=>S.more=true,
  bid:d=>bid(+d.i,d.bl),doubt:()=>{learn(S.turn,true);rd().tours.push({joueur:S.pl[S.turn].n,contredit:nm(B[S.cur]),annonce_de:S.pl[S.who].n,...(S.turn?{}:{ma_main:named(S.hand)})});S.ph='check'},
  n:d=>{const s=B[S.cur][0];S.n=clamp(S.n+ +d.d,0,S.hand[s]+S.hand[3])},
  shown:()=>put(true),noswap:()=>put(false),
  res:d=>{const t=d.t=='1';Object.assign(rd(),{annonce_vraie:t,perdant:S.pl[t?S.turn:S.who].n,cartes_montrees:named(S.table)});if(S.turn&&!t)prof(S.turn).dok++;if(S.who){const p=prof(S.who);p.c++;if(!t)p.cf++}S.pl.forEach((q,i)=>{if(i&&q.l>0)prof(i).r++});lose(t?S.turn:S.who);if(S.ph=='over'&&S.log)S.log.gagnant=S.pl.find(p=>p.l>0).n;if(S.ph=='over')S.pl.forEach((q,i)=>{if(i){prof(i).g++;if(q.l>0)prof(i).w++}})},hs:d=>S.hs=clamp(S.hs+ +d.d,1,6),deal
 };
 function put(swap){const p=plan();for(let i=0;i<4;i++){S.hand[i]-=p.show[i];S.table[i]+=p.show[i];if(swap){S.hand[i]-=p.bad[i];S.disc[i]+=p.bad[i]}}S.shown+=S.n;S.ph=swap&&p.sw?'hand':'play'}
-const STAY=['add','sub','n','hs','lives','start','forget','more'];
+const STAY=['add','sub','n','hs','lives','start','more'];
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;
  if(b.id=='undo'){if(H.length){[S,P]=JSON.parse(H.pop());render()}return}
  if(b.id=='dl'){const u=URL.createObjectURL(new Blob([dump()],{type:'application/json'})),l=document.createElement('a');l.href=u;l.download='boite-a-chats-'+new Date().toISOString().slice(0,10)+'.json';document.body.append(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),9000);$('msg').textContent='Le fichier va dans tes téléchargements.';return}
@@ -212,7 +242,7 @@ async function check(){try{const t=await(await fetch('index.html?t='+Date.now(),
 $('upd').onclick=async()=>{try{for(const k of await caches.keys())if(k.startsWith('boite-a-chats-'))await caches.delete(k);const g=await navigator.serviceWorker.getRegistration();if(g)await g.update()}catch(e){}location.replace('./?u='+Date.now())};
 check();document.addEventListener('visibilitychange',()=>{if(!document.hidden)check()});
 if(S.pl.some((p,i)=>i&&!P[key(p.n)])&&S.ph!='setup')S.pl.forEach((p,i)=>{if(i)prof(i)});
-if(S.ph=='newp'||S.ph=='pick'||S.ph=='data')S.ph='setup';if(S.ph=='setup')renum();render();if(S.ph!='setup')awake();
+if(S.ph=='newp'||S.ph=='pick'||S.ph=='data'||S.ph=='one')S.ph='setup';if(S.ph=='setup')renum();render();if(S.ph!='setup')awake();
 </script>
 </body>
 </html>
