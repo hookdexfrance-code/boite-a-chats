@@ -87,7 +87,7 @@ const B=[];for(let k=1;k<=26;k++){B.push([0,k],[1,k]);if(k%2==0)B.push([2,k/2])}
 const Z=()=>[0,0,0,0],sum=a=>a.reduce((x,y)=>x+y,0);
 const fresh=()=>({ph:'setup',pl:[{n:'Moi',w:0},{n:'Player 1',w:0},{n:'Player 2',w:0}],lives:1,roll:1,start:0,hs:6,round:1,hand:Z(),table:Z(),disc:Z(),cur:-1,who:-1,turn:0,shown:0,more:false});
 let S=fresh(),H=[];try{const o=JSON.parse(localStorage.getItem('bac2'));if(o&&o.ph&&o.pl)S=Object.assign(fresh(),o)}catch(e){}
-const VER='8';
+const VER='9';
 // ---- profils : appris à chaque manche, gardés sur le téléphone
 let P={};try{P=JSON.parse(localStorage.getItem('bac_prof'))||{}}catch(e){}
 // ---- historique des parties, pour l'export
@@ -117,7 +117,7 @@ function conf(){if(alive()<3)return[1,1,1];const o=tbl();return BT.map((b,x)=>Ma
 const pc=(a,b)=>Math.round(a/b*100);
 const trust=p=>p.obs<10?'faible, il faut plus de parties':p.obs<40?'moyenne':'bonne';
 function tips(p,o){const n=esc(p.n),t=[],k=kind(p);if(p.obs<6)return['Pas encore assez de tours observés pour un conseil sûr.'];
- t.push(k==2?`Ne bluffe pas quand ${n} joue juste après toi.`:k==0?`Tu peux tenter des bluffs osés quand ${n} joue juste après toi.`:`Quand ${n} joue après toi, bluffe seulement si l'annonce a de bonnes chances d'être vraie.`);
+ t.push(k==2?`${n} contredit vite les annonces risquées. Si tu bluffes juste avant, choisis une annonce qui a de bonnes chances d'être vraie.`:k==0?`Tu peux tenter des bluffs osés quand ${n} joue juste après toi.`:`Quand ${n} joue après toi, bluffe seulement si l'annonce a de bonnes chances d'être vraie.`);
  if(p.d>=4&&p.dok/p.d<.7)t.push(`${n} contredit parfois à tort (${p.d-p.dok} fois sur ${p.d}). Quand tu as vraiment les cartes, annonce un peu plus haut.`);
  if(p.d>=3&&p.dok/p.d>=.8)t.push(`Quand ${n} contredit, c'est presque toujours juste : évite les annonces trop hautes juste avant.`);
  if(p.c>=4&&p.cf/p.c<=.5)t.push(`Ne contredis pas trop vite : ses annonces contredites étaient vraies ${p.c-p.cf} fois sur ${p.c}.`);
@@ -132,7 +132,7 @@ const prof=i=>P[key(S.pl[i].n)]||(P[key(S.pl[i].n)]=newP(S.pl[i].n));
 // chance de contredire selon le type (crédule, normal, méfiant) et la chance que l'annonce soit vraie
 const LT=[[.652,.296,.19,.149,.079,.023,.005,.001,.001,.001],[.829,.569,.416,.362,.222,.104,.029,.011,.005,.001],[.96,.89,.804,.753,.566,.374,.126,.057,.039,.005]];
 function pub([s,k]){const t=S.table,o=t[s]+t[3];return tail(52-sum(t),TOT[s]+4-o,total()-sum(t),k-o)}
-function learn(i,d){if(!i||S.cur<0)return;const p=prof(i),z=Math.min(9,Math.floor(pub(B[S.cur])*10));p.ty=p.ty.map((y,t)=>Math.max(.01,y*(d?LT[t][z]:1-LT[t][z])));const q=sum(p.ty);p.ty=p.ty.map(y=>y/q);p.obs++;if(d)p.d++}
+function learn(i,d){if(!i||S.cur<0)return;const p=prof(i),z=Math.min(9,Math.floor(pub(B[S.cur])*10));p.ty=p.ty.map((y,t)=>Math.max(.01,y*(d?LT[t][z]:1-LT[t][z])));const q=sum(p.ty);p.ty=p.ty.map(y=>y/q);p.obs++;if(d)p.d++;p.bn=p.bn||new Array(10).fill(0);p.bd=p.bd||new Array(10).fill(0);p.bn[z]++;if(d)p.bd[z]++}
 const kind=p=>p.ty[0]>.6?0:p.ty[2]>.6?2:1;
 const KT=['contredit rarement','ni crédule ni méfiant','contredit vite'];
 const about=p=>!p||p.obs<6?'profil en cours, encore peu de tours observés':KT[kind(p)];
@@ -152,7 +152,23 @@ const SET=[[[.25,.33,.35,.83,.35],[.25,.33,.35,.83,.8],[.46,.19,.69,.61,9]],[[.3
 function tune(){const two=alive()==2,w=[0,0,0];let n=0;S.pl.forEach((p,i)=>{if(i&&p.l>0){n++;const y=prof(i).ty,k=kind(prof(i));[0,1,2].forEach(t=>w[t]+=two?+(t==k):y[t])}});
  return[0,1,2,3].map(c=>[0,1,2].reduce((a,t)=>a+w[t]/n*SET[two?0:1][t][c],0))}
 const safe=()=>tune()[3];
+// ---- stratégie optimisée à 3 joueurs (laboratoire : 2 millions de parties de validation)
+const OPT={"m": 0.167, "mar": 0.124, "mar2": 0.17, "agg": -0.045, "trVM": 0.957, "trB": 0.51, "w": 0.63, "rx": 0.743, "bf": 0.578, "bmin": 0.349, "nshow": 0.945, "disc": 0.319, "lr": 0.551},HAB=[[0.954, 0.838, 0.694, 0.524, 0.41, 0.164, 0.075, 0.029, 0.003, 0.0], [0.947, 0.8, 0.633, 0.45, 0.317, 0.126, 0.038, 0.026, 0.001, 0.0]];
+const opt3=()=>S.pl.length==3;
+const habit=(p,z)=>{const n0=5+95*(1-OPT.lr),d=HAB[kind(p)==2?0:1][z];return p.bn?(n0*d+p.bd[z])/(n0+p.bn[z]):d};
+function toShow(s,raw){const g=S.hand[s]+S.hand[3];return S.hand[s]&&raw<OPT.rx?Math.round(OPT.nshow*Math.min(g,sum(S.hand)-g)):0}
+function adviceOpt(){
+ const next=nxt(0),np=prof(next),sup=[0,0,0],w=OPT.w,T=total();
+ S.pl.forEach((p,i)=>{if(i&&p.l>0&&p.s>=0)sup[p.s]+=p.s==2?OPT.trB:OPT.trVM});
+ const surv=(b,q)=>{const s=b[0],a=toShow(s,prob(b)),t=S.table,o=t[s]+t[3]+a,z=Math.min(9,Math.floor(tail(52-sum(t)-a,TOT[s]+4-o,T-sum(t)-a,b[1]-o)*10));return 1-habit(np,z)*(1-q)};
+ let best=-1,bv=-9,bp=0,bs=0;
+ B.forEach((b,i)=>{if(i<=S.cur||b[1]>T||prob(b)<=0)return;const q=prob(b,sup[b[0]]),sv=surv(b,q),v=(1-w)*q+w*sv+OPT.agg*(i-S.cur)/65;if(v>bv){bv=v;best=i;bp=q;bs=sv}});
+ const pc=S.cur<0?1:prob(B[S.cur],sup[B[S.cur][0]]);
+ const doubt=S.cur>=0&&(best<0||prob(B[S.cur])<=0||1-pc>(1-w)*(bp+OPT.m*(1-bp))+w*bs-(alive()==2?OPT.mar2:OPT.mar));
+ let bluff=-1;if(!doubt&&S.roll<OPT.bf&&sum(S.hand)){let v0=-9;B.forEach((b,i)=>{if(i<=S.cur||b[1]>T||b[0]==B[best][0]||S.hand[b[0]])return;const q=prob(b);if(q<OPT.bmin)return;const v=(1-w)*q+w*surv(b,q)+OPT.agg*(i-S.cur)/65;if(v>v0){v0=v;bluff=i}})}
+ return{best,doubt,bluff,next}}
 function advice(){
+ if(opt3())return adviceOpt();
  const two=alive()==2,[m,ag,tr]=tune(),cf=conf(),sup=[0,0,0];
  S.pl.forEach((p,i)=>{if(i&&p.l>0&&p.s>=0)sup[p.s]+=tr*cf[p.s]});
  let best=-1,bv=-9,bp=0;
@@ -165,7 +181,7 @@ function advice(){
 // ---- manches
 function deal(){if(S.log)S.log.manches.push({manche:S.round,cartes_chacun:S.hs,commence:S.pl[S.start].n,tours:[]});S.hand=Z();S.table=Z();S.disc=Z();S.cur=-1;S.who=-1;S.shown=0;S.more=false;S.turn=S.start;S.roll=Math.random();S.pl.forEach(p=>p.s=-1);S.ph=S.pl[0].l>0?'hand':'play'}
 function bid(i,bl){learn(S.turn,false);rd().tours.push({joueur:S.pl[S.turn].n,annonce:nm(B[i]),chance_vue_de_la_table:Math.round(pub(B[i])*100),...(S.turn?{}:{ma_main:named(S.hand),ma_chance:Math.round(prob(B[i])*100),bluff:!!bl||(S.hand[B[i][0]]==0&&prob(B[i])<1-1e-9)})});S.cur=i;S.who=S.turn;S.pl[S.turn].s=B[i][0];S.more=false;const me=S.turn==0;S.turn=nxt(S.turn);S.roll=Math.random();S.bl=!!bl||(S.hand[B[i][0]]==0&&prob(B[i])<1-1e-9);
- if(me){const s=B[i][0],g=S.hand[s]+S.hand[3];if(g){S.ph='show';S.n=!S.bl&&prob(B[i])<safe()?Math.min(g,sum(S.hand)-g):0}}}
+ if(me){const s=B[i][0],g=S.hand[s]+S.hand[3];if(g){S.ph='show';S.n=S.bl?0:opt3()?toShow(s,prob(B[i])):prob(B[i])<safe()?Math.min(g,sum(S.hand)-g):0}}}
 function plan(){ // quelles cartes montrer / jeter
  const s=B[S.cur][0],show=Z(),bad=Z(),h=[...S.hand];for(let j=0;j<S.n;j++){const c=h[s]?s:3;h[c]--;show[c]++}
  const sw=Math.min(S.n,sum(S.hand)-S.hand[s]-S.hand[3]);
@@ -216,7 +232,7 @@ const V={
   if(me){const a=advice();best=a.doubt?-1:a.bluff>=0?a.bluff:a.best;
    box=a.doubt?`<div class="say"><strong>À toi : contredis !</strong>${cn}${btn('doubt','Je contredis ('+right(c)+" d'avoir raison)",'main wide')}</div>`
    :a.bluff>=0?`<div class="say"><strong>À toi : bluffe ! Annonce ${nm(B[best])}</strong>Tu n'en as aucun en main, mais il y a ${pct(prob(B[best]))} de chances que ce soit vrai. ${kind(prof(a.next))==0?esc(S.pl[a.next].n)+' joue après toi et contredit rarement.':'Ça les envoie sur une fausse piste.'}${c?`<br>Avant toi, ${cn}`:''}${btn('bid','Je bluffe : '+nm(B[best]),'main wide',`data-i="${best}" data-bl="1"`)}${btn('bid','Sans bluff : '+nm(B[a.best]),'wide',`data-i="${a.best}"`)}${c?btn('doubt','Je contredis ('+right(c)+" d'avoir raison)",'wide'):''}</div>`
-   :`<div class="say"><strong>${c&&prob(B[best])<.35&&prob(c)<.5?"À toi : c'est serré, choisis":'À toi : annonce '+nm(B[best])}</strong>${nm(B[best])[0].toUpperCase()+nm(B[best]).slice(1)} : ${pct(prob(B[best]))} de chances d'être vrai.${c?`<br>Avant toi, ${cn}`:''}${note(B[best],c)}${btn('bid',"J'annonce "+nm(B[best]),'main wide',`data-i="${best}"`)}${c?btn('doubt','Je contredis ('+right(c)+" d'avoir raison)",'wide'):''}</div>`}
+   :`<div class="say"><strong>À toi : annonce ${nm(B[best])}</strong>${nm(B[best])[0].toUpperCase()+nm(B[best]).slice(1)} : ${pct(prob(B[best]))} de chances d'être vrai.${c?`<br>Avant toi, ${cn}`:''}${note(B[best],c)}${btn('bid',"J'annonce "+nm(B[best]),'main wide',`data-i="${best}"`)}${c?btn('doubt','Je contredis ('+right(c)+" d'avoir raison)",'wide'):''}</div>`}
   else box=`<div class="say other"><strong>Au tour de ${esc(p.n)}</strong>${prof(S.turn).obs<6?'':'Son profil : '+about(prof(S.turn))+'.<br>'}${cn}<br>Touche son annonce ci-dessous${c?', ou :':'.'}${c?btn('doubt',esc(p.n)+' contredit','wide'):''}</div>`;
   return strip()+box+`<h2>${me?'Ou une autre annonce':'Annonce de '+esc(p.n)}</h2><p class="leg">V = vivants, M = morts, B = boîtes vides</p>${board(best)}<h2>Cartes montrées <small>ajoute celles que les autres posent</small></h2>${tiles('table')}${S.pl[0].l>0?`<h2>Ma main</h2>${tiles('hand')}`:''}`},
  show:()=>{const p=plan(),s=B[S.cur][0];return strip()+`<div class="say"><strong>${S.n?`Montre : ${list(p.show)}`:'Ne montre rien'}</strong>${p.sw?`Puis jette ${list(p.bad)} et pioche ${p.sw>1?p.sw+' cartes':'une carte'}.`:S.n?'Rien à échanger.':S.bl?"C'est un bluff : garde tes cartes secrètes.":'Ton annonce est assez sûre, garde tes cartes secrètes.'}${step('n',S.n,S.n>1?'cartes montrées':'carte montrée')}${btn('shown',S.n?"C'est fait":'Continuer','main wide')}${p.sw?btn('noswap','Montré, mais sans échanger','wide'):''}</div><h2>Ma main</h2>${tiles('hand')}`},
@@ -263,7 +279,7 @@ check();document.addEventListener('visibilitychange',()=>{if(!document.hidden)ch
 if(S.pl.some((p,i)=>i&&!P[key(p.n)])&&S.ph!='setup')S.pl.forEach((p,i)=>{if(i)prof(i)});
 if(S.ph=='newp'||S.ph=='pick'||S.ph=='data'||S.ph=='one')S.ph='setup';if(S.ph=='setup')renum();render();if(S.ph!='setup')awake();
 </script>
-<script src="labo-moteur.js?v=1"></script>
-<script src="labo-ui.js?v=1"></script>
+<script src="labo-moteur.js?v=2"></script>
+<script src="labo-ui.js?v=2"></script>
 </body>
 </html>

@@ -20,7 +20,7 @@ const kind=y=>y[0]>.6?0:y[2]>.6?2:1;
 const PN=['m','mar','mar2','agg','trVM','trB','w','rx','bf','bmin','nshow','disc','lr'];
 const LO=[0,-.4,-.4,-.1,0,0,0,0,0,.05,0,0,0],HI=[1,.4,.4,.8,1.3,1.3,1,1.05,1,.95,1,2.99,1];
 const STRATS=[
- {id:'actuelle',nom:'Actuelle (appli)',app:true},
+ {id:'actuelle',nom:'Ancienne (version 8)',app:true},
  {id:'prudente',nom:'Prudente',p:[.1,0,0,0,.3,.15,0,.9,0,.9,1,0,0]},
  {id:'agressive',nom:'Agressive',p:[.7,0,0,.45,.6,.6,0,.5,.5,.25,1,0,0]},
  {id:'probabiliste',nom:'Probabiliste',p:[0,0,0,0,0,0,0,.8,0,.9,1,0,0]},
@@ -71,8 +71,9 @@ function game(G){ // G:{seed,gi,vies,strat,ty,tb,D,opp:[,A,B],st,obs}
     const surv=(b,q)=>{if(w===0)return 0;const add=h[BS[b]]===0?0:plan(BS[b],pr(b,0)),z=Math.min(9,Math.floor(pubP(b,add)*10));return 1-D[z]*(1-q)};
     let bv=-9,bs=0;for(let b=cur+1;b<NB;b++){if(BK[b]>tot)continue;const q=pr(b,sup[BS[b]]);if(q<=0&&best>=0)continue;const sv=surv(b,q),v=(1-w)*q+w*sv+ag*(b-cur)/65;if(v>bv){bv=v;best=b;bp=q;bs=sv}}
     if(cur>=0){const pc=pr(cur,sup[BS[cur]]);doubt=best<0||1-pc>(1-w)*(bp+a[0]*(1-bp))+w*bs-(na===2?a[2]:a[1])}
-    if(!doubt&&a[8]>0&&R()<a[8]){let v0=-9,c=-1;for(let b=cur+1;b<NB;b++){const s=BS[b];if(BK[b]>tot||s===BS[best]||h[s])continue;const q=pr(b,0);if(q<a[9])continue;const v=(1-w)*q+w*surv(b,q)+ag*(b-cur)/65;if(v>v0){v0=v;c=b}}if(c>=0){best=c;bluff=true}}
+    if(!doubt&&a[8]>0&&(G.roll=R())<a[8]){let v0=-9,c=-1;for(let b=cur+1;b<NB;b++){const s=BS[b];if(BK[b]>tot||s===BS[best]||h[s])continue;const q=pr(b,0);if(q<a[9])continue;const v=(1-w)*q+w*surv(b,q)+ag*(b-cur)/65;if(v>v0){v0=v;c=b}}if(c>=0){best=c;bluff=true}}
     if(!doubt)nsh=bluff||h[BS[best]]===0?0:plan(BS[best],pr(best,0));
+    if(G.trace)G.trace({hand:[...h.slice(0,4)],table:[...pub],disc:[...dc.slice(0,4)],cur,last:[...last],life:[...life],hs,D:[null,[...G.D[1]],[...G.D[2]]],nx,out:{doubt,best,bluff,nsh}});
    }else{ // ---- adversaire calibré : [m,agg,confiance,bruit,bluff,minBluff,preuve,suit,biaisVides]
     const a=G.opp[p];for(let i=0;i<3;i++)if(i!==p&&life[i]>0&&last[i]>=0)sup[last[i]]+=i===0?a[2]*G.tm[p]:a[2];
     let bv=-9;for(let b=cur+1;b<NB;b++){if(BK[b]>tot)continue;let q=pr(b,sup[BS[b]]);if(q>0&&q<1)q=Math.min(1,Math.max(0,q+(BS[b]===2?a[8]:0)+a[3]*(R()+R()+R()-1.5)*2));const v=q+a[1]*(b-cur)/65;if(v>bv){bv=v;best=b;bp=q}}
@@ -185,7 +186,7 @@ async function lab(x,opt){const{exec,progress,seed=20261224,total=2000000,onPhas
  // 4. solidité : que se passe-t-il si les adversaires réagissent, et d'où vient l'avantage ?
  onPhase('rob');const w=(k,v)=>{const p=opti.slice();p[PN.indexOf(k)]=v;return{p}},RS=[STRATS[0],{p:opti},w('bf',.5),w('bf',.25),w('bf',0)],XT=(opt.extra||[]).map(p=>({p})),rob=[];
  for(const sc of[0,1,2]){const S=(sc===0?RS.concat([w('nshow',0),w('w',0)]):RS).concat(XT),ac=S.map(()=>new Array(F.length).fill(0));(await go(cut(sz.rob,50,(a,b)=>({k:'eval',id:'r'+sc+'_'+a,ctx:cV,seed:seed+20000,S,a,b,ng:10,sc,games:(b-a)*10*S.length})))).forEach(x=>x.forEach((v,j)=>v.forEach((q,i)=>ac[j][i]+=q)));
-  rob.push(ac.map((t,j)=>{const m=summary({id:'',nom:['Actuelle','Optimisée','Optimisée, bluff 1 fois sur 2','Optimisée, bluff 1 fois sur 4','Optimisée sans bluff','Optimisée sans preuves','Optimisée sans lire les contradictions'][j]},t);return{nom:m.nom,taux:m.taux,ic:m.ic,ecart:m.ecart,ecartIc:m.ecartIc}}))}
+  rob.push(ac.map((t,j)=>{const m=summary({id:'',nom:['Ancienne','Optimisée','Optimisée, bluff 1 fois sur 2','Optimisée, bluff 1 fois sur 4','Optimisée sans bluff','Optimisée sans preuves','Optimisée sans lire les contradictions'][j]},t);return{nom:m.nom,taux:m.taux,ic:m.ic,ecart:m.ecart,ecartIc:m.ecartIc}}))}
  return{rob,date:new Date().toISOString(),seed,vies:rd.vies,parties:tot.reduce((a,t)=>a+t[I.parties],0),entrainement:G.calib+G.habits+G.train+G.sel,solidite:G.rob,ess:[A.ess,B.ess],opti,D,hist,sel:pick[bi][0][I.victoires]/(sz.sel*10),
   check:chk.map((o,c)=>({modele:{dbt:o.dbt.map((d,i)=>d/o.see[i]),risk:o.risk.map(r=>r/(o.st[0]+o.st[1]+o.st[2])),st:o.st.map(r=>r/(o.st[0]+o.st[1]+o.st[2])),juste:o.dok/o.dn,faux:o.cf/o.cn},reel:rd.data[c]})),
   strategies:STRATS.map((s,j)=>summary(s,tot[j],j))}}
