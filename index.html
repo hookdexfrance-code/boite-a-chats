@@ -59,6 +59,7 @@ button:disabled{opacity:.35}
 .pick[aria-pressed=true]{border-color:var(--kraft);color:var(--kraft);font-weight:700}
 .picks{display:flex;flex-wrap:wrap;gap:8px}.picks .pick{flex:1 1 28%}
 .leg{color:var(--dim);font-size:14px;margin-bottom:8px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.warn{color:#ffb39c;margin-top:8px}.seat{display:flex;flex-wrap:wrap;align-items:center;column-gap:10px;width:100%;min-height:52px;text-align:left;background:var(--card);border-radius:11px;padding:8px 14px;margin-top:8px}.seat b{font-size:17px}.seat span{color:var(--dim);font-size:14px;flex:1}.seat em{font-style:normal;color:var(--kraft);font-size:14px}
 .pf{background:var(--card);border-radius:12px;padding:12px;margin-bottom:10px}.pf strong{font-size:19px;margin-right:8px}.pf span{color:var(--kraft)}.bar{display:flex;height:10px;border-radius:5px;overflow:hidden;margin:8px 0 6px;gap:2px}
 footer{color:var(--dim);font-size:13px;margin-top:26px}
 </style>
@@ -71,12 +72,12 @@ footer{color:var(--dim);font-size:13px;margin-top:26px}
 const $=i=>document.getElementById(i),N=['Vivant','Mort','Vide','Joker'],KC=['--v','--m','--b','--h'],TOT=[20,20,8,4],L='VMB',W=['chats vivants','chats morts','boîtes vides'],W1=['chat vivant','chat mort','boîte vide'];
 const B=[];for(let k=1;k<=26;k++){B.push([0,k],[1,k]);if(k%2==0)B.push([2,k/2])}
 const Z=()=>[0,0,0,0],sum=a=>a.reduce((x,y)=>x+y,0);
-const fresh=()=>({ph:'setup',pl:[{n:'Moi',w:0},{n:'Joueur 2',w:0},{n:'Joueur 3',w:0}],lives:1,roll:1,start:0,hs:6,round:1,hand:Z(),table:Z(),disc:Z(),cur:-1,who:-1,turn:0,shown:0,more:false});
+const fresh=()=>({ph:'setup',pl:[{n:'Moi',w:0},{n:'Player 1',w:0},{n:'Player 2',w:0}],lives:1,roll:1,start:0,hs:6,round:1,hand:Z(),table:Z(),disc:Z(),cur:-1,who:-1,turn:0,shown:0,more:false});
 let S=fresh(),H=[];try{const o=JSON.parse(localStorage.getItem('bac2'));if(o&&o.ph&&o.pl)S=Object.assign(fresh(),o)}catch(e){}
-const VER='4';
+const VER='5';
 // ---- profils : appris à chaque manche, gardés sur le téléphone
 let P={};try{P=JSON.parse(localStorage.getItem('bac_prof'))||{}}catch(e){}
-const key=n=>n.trim().toLowerCase(),dflt=n=>/^joueur \d$/i.test(n.trim())||!n.trim();
+const key=n=>n.trim().toLowerCase(),dflt=n=>/^(joueur|player) \d( bis)*$/i.test(n.trim())||!n.trim();
 const newP=n=>({n:n.trim(),ty:[.25,.5,.25],obs:0,g:0,r:0,w:0,d:0,dok:0,c:0,cf:0});
 const prof=i=>P[key(S.pl[i].n)]||(P[key(S.pl[i].n)]=newP(S.pl[i].n));
 // chance de contredire selon le type (crédule, normal, méfiant) et la chance que l'annonce soit vraie
@@ -131,21 +132,25 @@ const btn=(a,t,c='',x='')=>`<button class="btn ${c}" data-a="${a}" ${x}>${t}</bu
 const step=(a,v,t)=>`<div class="step"><button data-a="${a}" data-d="-1" aria-label="Moins">−</button><span><b>${v}</b>${t}</span><button data-a="${a}" data-d="1" aria-label="Plus">+</button></div>`;
 const strip=()=>`<div class="pls">${S.pl.map((p,i)=>`<div class="pl${p.l<=0?' out':''}${S.ph=='play'&&i==S.turn?' on':''}"><b>${esc(p.n)}</b><span>${p.l<=0?'éliminé':S.lives>1?p.l+(p.l>1?' vies':' vie'):S.hs+(S.hs>1?' cartes':' carte')}</span></div>`).join('')}</div>`;
 const starters=()=>`<div class="picks">${S.pl.map((p,i)=>S.ph!='setup'&&p.l<=0?'':`<button class="pick" data-a="start" data-i="${i}" aria-pressed="${S.start==i}">${esc(p.n)}</button>`).join('')}</div>`;
-const pinfo=i=>{const n=S.pl[i].n;return dflt(n)?'Mets son prénom pour garder son profil.':P[key(n)]?psum(P[key(n)]):'Nouveau profil, créé au début de la partie.'};
-const saved=()=>Object.keys(P).filter(k=>!dflt(P[k].n)&&!S.pl.some(p=>key(p.n)==k));
-const psum=p=>`${p.r} manche${p.r>1?'s':''} vue${p.r>1?'s':''}, ${about(p)}`;
+const mine=()=>Object.keys(P).filter(k=>!dflt(P[k].n));
+const seat=i=>S.pl[i]?S.pl[i].n:'';
+const free=()=>mine().filter(k=>!S.pl.some((p,i)=>i!=S.pick&&key(p.n)==k));
+const psum=p=>p.r?`${p.r} manche${p.r>1?'s':''} vue${p.r>1?'s':''}, ${about(p)}`:'nouveau profil';
+const renum=()=>S.pl.forEach((p,i)=>{if(i&&dflt(p.n))p.n='Player '+i});
+let err='';
 function board(best){const T=total(),all=B.map((b,i)=>i).filter(i=>i>S.cur&&B[i][1]<=T&&prob(B[i])>0),vis=S.more?all:all.slice(0,24);
  return `<div id="board">${vis.map(i=>{const b=B[i],p=prob(b);return `<button class="q${p<.35?' low':''}${i==best?' best':''}" style="--k:var(${KC[b[0]]})" data-a="bid" data-i="${i}" aria-label="${nm(b)}, ${pct(p)}"><b>${b[1]} ${L[b[0]]}</b><i>${pct(p)}</i></button>`}).join('')}</div>${all.length>24&&!S.more?btn('more','Voir les annonces plus hautes','wide sm'):''}`}
 const pd=p=>p==S.pl[0]?'tu perds':esc(p.n)+' perd';
 const V={
+ pick:()=>{const nw=S.pick>=S.pl.length,f=free();return `<h2 style="margin-top:4px">${nw?'Nouveau joueur':'Changer '+esc(seat(S.pick))}</h2><p class="leg">${f.length?'Touche un de tes profils.':"Tu n'as pas de profil libre. Crée-en un, ou joue sans profil."}</p>${f.map(k=>`<button class="seat" data-a="use" data-k="${esc(k)}"><b>${esc(P[k].n)}</b><span>${psum(P[k])}</span></button>`).join('')}${btn('use','Player '+S.pick+' (sans profil)','wide')}${btn('newp','Ajouter un profil','wide')}${!nw&&S.pl.length>2?btn('del','Retirer ce joueur','wide',`data-i="${S.pick}"`):''}${btn('setup','Retour','wide')}`},
+ newp:()=>`<h2 style="margin-top:4px">Ajouter un profil</h2><div class="name"><input id="nn" maxlength="12" placeholder="Prénom" aria-label="Prénom" autocomplete="off" enterkeyhint="done"></div>${err?`<p class="warn">${err}</p>`:''}${btn('create','Créer le profil','main wide')}${btn('back','Retour','wide')}`,
  prof:()=>`<h2 style="margin-top:4px">Profils</h2><p class="leg">L'appli observe quand chacun contredit ou laisse passer, et adapte ses conseils.</p>${Object.keys(P).filter(k=>!dflt(P[k].n)).map(k=>{const p=P[k];return `<div class="pf"><strong>${esc(p.n)}</strong><span>${about(p)}</span>
   <div class="bar" aria-hidden="true"><i style="flex:${p.ty[0]};background:var(--v)"></i><i style="flex:${p.ty[1]};background:var(--m)"></i><i style="flex:${p.ty[2]};background:var(--b)"></i></div>
   <p class="leg">Crédule ${Math.round(p.ty[0]*100)}\u00a0%, normal ${Math.round(p.ty[1]*100)}\u00a0%, méfiant ${Math.round(p.ty[2]*100)}\u00a0%</p>
-  <p>Parties : ${p.g}, gagnées : ${p.w}<br>A contredit ${p.d} fois, avec raison ${p.dok} fois<br>Annonces contredites : ${p.c}, dont fausses : ${p.cf}</p>${btn('forget','Oublier ce profil','sm',`data-k="${esc(k)}" style="margin-top:8px"`)}</div>`}).join('')||'<p>Aucun profil pour le moment.</p>'}${btn('setup','Retour','main wide')}`,
- setup:()=>`<h2>Joueurs <small>dans l'ordre du tour, toi en premier</small></h2>${S.pl.map((p,i)=>`<div class="name"><input data-name="${i}" value="${esc(p.n)}" maxlength="12" aria-label="Nom du joueur ${i+1}">${i&&S.pl.length>2?btn('del','Retirer','sm',`data-i="${i}"`):''}</div>${i?`<p class="leg" style="margin:4px 2px 0" data-ab="${i}">${pinfo(i)}</p>`:''}`).join('')}
-  ${S.pl.length<6?btn('addp','Ajouter un joueur','wide'):''}
-  ${saved().length?`<h2>Profils enregistrés <small>touche pour ajouter</small></h2><div class="picks">${saved().map(k=>`<button class="pick" data-a="use" data-k="${esc(k)}">${esc(P[k].n)}</button>`).join('')}</div>`:''}
-  ${Object.values(P).some(p=>!dflt(p.n))?btn('prof','Voir les profils','wide sm'):''}
+  <p>Parties : ${p.g}, gagnées : ${p.w}<br>A contredit ${p.d} fois, avec raison ${p.dok} fois<br>Annonces contredites : ${p.c}, dont fausses : ${p.cf}</p>${btn('forget','Oublier ce profil','sm',`data-k="${esc(k)}" style="margin-top:8px"`)}</div>`}).join('')||'<p>Aucun profil pour le moment.</p>'}${btn('newp','Ajouter un profil','main wide')}${btn('setup','Retour','wide')}`,
+ setup:()=>`<h2 style="margin-top:4px">Joueurs <small>dans l'ordre du tour</small></h2><div class="seat"><b>Moi</b></div>${S.pl.map((p,i)=>i?`<button class="seat" data-a="pick" data-i="${i}"><b>${esc(p.n)}</b><span>${dflt(p.n)?'sans profil':psum(prof(i))}</span><em>Changer</em></button>`:'').join('')}
+  ${S.pl.length<6?btn('pick','Nouveau joueur','wide',`data-i="${S.pl.length}"`):''}
+  <h2>Profils</h2><div class="two">${btn('newp','Ajouter un profil')}${btn('prof','Voir les profils')}</div>
   <h2>Vies</h2>${step('lives',S.lives,S.lives>1?'vies par joueur':'erreur et on est éliminé')}
   <h2>Qui commence ?</h2>${starters()}${btn('go','Commencer la partie','main wide')}`,
  hand:()=>{const need=S.hs-S.shown-sum(S.hand),re=S.shown>0;return strip()+`<div class="say"><strong>${need?(re?`Ajoute ${need>1?`tes ${need} nouvelles cartes`:'ta nouvelle carte'}`:`Manche ${S.round} : note tes ${S.hs>1?S.hs+' cartes':'carte'}`):'Ta main est notée'}</strong>${need?`Touche les cartes que tu as en main. Encore ${need}.`:'Tu peux continuer.'}${btn('play',re?'Continuer':'Jouer la manche','main wide',need?'disabled':'')}</div><h2>Ma main</h2>${tiles('hand')}`},
@@ -161,27 +166,29 @@ const V={
  next:()=>{const p=S.pl[S.loser];return strip()+`<div class="say"><strong>${S.loser==0?(p.l>0?'Tu perds une vie':'Tu es éliminé'):esc(p.n)+(p.l>0?' perd une vie':' est éliminé')}</strong>Manche ${S.round} : mélangez tout et distribuez.${step('hs',S.hs,S.hs>1?'cartes chacun':'carte chacun')}${btn('deal','Lancer la manche '+S.round,'main wide')}</div><h2>Qui commence ?</h2>${starters()}`},
  over:()=>{const p=S.pl.find(p=>p.l>0);return strip()+`<div class="say"><strong>${p==S.pl[0]?'Tu gagnes la partie !':esc(p.n)+' gagne la partie !'}</strong>${btn('again','Rejouer avec les mêmes','main wide')}${btn('setup','Changer les joueurs','wide')}</div><h2>Parties gagnées</h2><div class="pls">${S.pl.map(p=>`<div class="pl"><b>${esc(p.n)}</b><span>${p.w}</span></div>`).join('')}</div>`}
 };
-function render(){$('app').innerHTML=V[S.ph]()+(['setup','over','prof'].includes(S.ph)?'':btn('setup','Arrêter et refaire une partie','wide sm','style="margin-top:28px"'));$('undo').disabled=!H.length;try{localStorage.setItem('bac_prof',JSON.stringify(P));localStorage.setItem('bac2',JSON.stringify(S))}catch(e){}}
-function newGame(){const seen={};S.pl.forEach((p,i)=>{p.n=p.n.trim()||(i?'Joueur '+(i+1):'Moi');while(seen[key(p.n)])p.n+=' bis';seen[key(p.n)]=1;p.l=S.lives;if(i){if(dflt(p.n))P[key(p.n)]=newP(p.n);else prof(i)}});S.hs=6;S.round=1;deal();awake()}
+function render(){$('app').innerHTML=V[S.ph]()+(['setup','over','prof','pick','newp'].includes(S.ph)?'':btn('setup','Arrêter et refaire une partie','wide sm','style="margin-top:28px"'));$('undo').disabled=!H.length;try{localStorage.setItem('bac_prof',JSON.stringify(P));localStorage.setItem('bac2',JSON.stringify(S))}catch(e){}}
+function newGame(){const seen={};S.pl.forEach((p,i)=>{p.n=p.n.trim()||(i?'Player '+i:'Moi');while(seen[key(p.n)])p.n+=' bis';seen[key(p.n)]=1;p.l=S.lives;if(i){if(dflt(p.n))P[key(p.n)]=newP(p.n);else prof(i)}});S.hs=6;S.round=1;deal();awake()}
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const A={
  add:d=>{if(can(d.z,d.i))S[d.z][d.i]++},sub:d=>{if(S[d.z][d.i])S[d.z][d.i]--},
- addp:()=>S.pl.push({n:'Joueur '+(S.pl.length+1),w:0}),del:d=>{S.pl.splice(d.i,1);S.start=0},
+ pick:d=>{S.pick=+d.i;S.ph='pick'},
+ del:d=>{S.pl.splice(d.i,1);S.start=0;renum();S.ph='setup'},
+ newp:()=>{err='';S.from=S.ph;S.ph='newp'},back:()=>S.ph=S.from,
+ create:()=>{const n=$('nn').value.trim();if(!n||dflt(n)||key(n)=='moi'){err='Écris un prénom.';return}if(P[key(n)]){err=esc(n)+' a déjà un profil.';return}err='';P[key(n)]=newP(n);if(S.from=='pick')A.use({k:key(n)});else S.ph=S.from},
  lives:d=>S.lives=clamp(S.lives+ +d.d,1,3),start:d=>S.start=+d.i,adv:d=>S.adv=+d.i,go:newGame,
- again:()=>{S.start=S.loser;newGame()},setup:()=>S.ph='setup',prof:()=>S.ph='prof',forget:d=>{delete P[d.k]},use:d=>{const q=P[d.k];const i=S.pl.findIndex((p,i)=>i&&dflt(p.n));if(i>0)S.pl[i].n=q.n;else if(S.pl.length<6)S.pl.push({n:q.n,w:0})},play:()=>S.ph='play',more:()=>S.more=true,
+ again:()=>{S.start=S.loser;newGame()},setup:()=>S.ph='setup',prof:()=>S.ph='prof',forget:d=>{delete P[d.k];S.pl.forEach((p,i)=>{if(i&&key(p.n)==d.k)p.n='Player '+i})},use:d=>{S.pl[S.pick]={n:d.k?P[d.k].n:'Player '+S.pick,w:0};S.ph='setup'},play:()=>S.ph='play',more:()=>S.more=true,
  bid:d=>bid(+d.i,d.bl),doubt:()=>{learn(S.turn,true);S.ph='check'},
  n:d=>{const s=B[S.cur][0];S.n=clamp(S.n+ +d.d,0,S.hand[s]+S.hand[3])},
  shown:()=>put(true),noswap:()=>put(false),
  res:d=>{const t=d.t=='1';if(S.turn&&!t)prof(S.turn).dok++;if(S.who){const p=prof(S.who);p.c++;if(!t)p.cf++}S.pl.forEach((q,i)=>{if(i&&q.l>0)prof(i).r++});lose(t?S.turn:S.who);if(S.ph=='over')S.pl.forEach((q,i)=>{if(i){prof(i).g++;if(q.l>0)prof(i).w++}})},hs:d=>S.hs=clamp(S.hs+ +d.d,1,6),deal
 };
 function put(swap){const p=plan();for(let i=0;i<4;i++){S.hand[i]-=p.show[i];S.table[i]+=p.show[i];if(swap){S.hand[i]-=p.bad[i];S.disc[i]+=p.bad[i]}}S.shown+=S.n;S.ph=swap&&p.sw?'hand':'play'}
-const STAY=['add','sub','n','hs','lives','start','use','forget','more','addp','del'];
+const STAY=['add','sub','n','hs','lives','start','forget','more'];
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;
  if(b.id=='undo'){if(H.length){[S,P]=JSON.parse(H.pop());render()}return}
  const a=b.dataset.a;if(!A[a])return;H.push(JSON.stringify([S,P]));if(H.length>200)H.shift();A[a](b.dataset);render();
- if(!STAY.includes(a))scrollTo(0,0)});
-document.addEventListener('input',e=>{const i=e.target.dataset.name;if(i!=null){S.pl[i].n=e.target.value;const ab=document.querySelector(`[data-ab="${i}"]`);if(ab)ab.textContent=pinfo(i);const pk=document.querySelector(`[data-a="start"][data-i="${i}"]`);if(pk)pk.textContent=e.target.value||'…';try{localStorage.setItem('bac2',JSON.stringify(S))}catch(x){}}});
-document.addEventListener('focusin',e=>{if(e.target.dataset&&e.target.dataset.name!=null)e.target.select()});
+ if(!STAY.includes(a))scrollTo(0,0);if(S.ph=='newp')$('nn').focus()});
+document.addEventListener('keydown',e=>{if(e.key=='Enter'&&e.target.id=='nn'){e.preventDefault();document.querySelector('[data-a="create"]').click()}});
 // écran allumé pendant la partie
 async function awake(){try{await navigator.wakeLock.request('screen')}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S.ph!='setup')awake()});
@@ -194,7 +201,7 @@ async function check(){try{const t=await(await fetch('index.html?t='+Date.now(),
 $('upd').onclick=async()=>{try{for(const k of await caches.keys())if(k.startsWith('boite-a-chats-'))await caches.delete(k);const g=await navigator.serviceWorker.getRegistration();if(g)await g.update()}catch(e){}location.replace('./?u='+Date.now())};
 check();document.addEventListener('visibilitychange',()=>{if(!document.hidden)check()});
 if(S.pl.some((p,i)=>i&&!P[key(p.n)])&&S.ph!='setup')S.pl.forEach((p,i)=>{if(i)prof(i)});
-render();if(S.ph!='setup')awake();
+if(S.ph=='newp'||S.ph=='pick')S.ph='setup';if(S.ph=='setup')renum();render();if(S.ph!='setup')awake();
 </script>
 </body>
 </html>
