@@ -10,106 +10,154 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <style>
-:root{--bg:#14211f;--card:#1e302d;--line:#35504a;--ink:#f3ead9;--dim:#a9bbb3;--kraft:#e0ab66;--v:#4fc06d;--m:#a9b4c6;--b:#e0ab66;--h:#bd93f0}
+:root{--bg:#14211f;--card:#1e302d;--line:#35504a;--ink:#f3ead9;--dim:#a9bbb3;--kraft:#e0ab66;--dark:#1a2523;--v:#4fc06d;--m:#a9b4c6;--b:#e0ab66;--h:#bd93f0}
 *{box-sizing:border-box;margin:0}
-body{background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,Roboto,sans-serif;padding:max(14px,env(safe-area-inset-top)) 14px calc(28px + env(safe-area-inset-bottom));max-width:560px;margin:auto;-webkit-tap-highlight-color:transparent}
-header{display:flex;align-items:center;gap:10px;margin-bottom:14px}
-header img{width:40px;height:40px;border-radius:10px}
-h1{font-size:21px;line-height:1.15;flex:1}
-h2{font-size:16px;margin-bottom:2px}
-p.s{color:var(--dim);font-size:14px;margin-bottom:10px}
-button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation}
-button:focus-visible{outline:3px solid var(--kraft);outline-offset:2px}
-.btn{border:1px solid var(--line);border-radius:10px;padding:0 14px;min-height:44px;background:var(--card)}
+body{background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,Roboto,sans-serif;padding:max(10px,env(safe-area-inset-top)) 14px calc(28px + env(safe-area-inset-bottom));max-width:560px;margin:auto;-webkit-tap-highlight-color:transparent}
+header{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+header img{width:36px;height:36px}
+h1{font-size:19px;line-height:1.15;flex:1}
+h2{font-size:16px;margin:20px 0 8px}
+h2 small{font-weight:400;color:var(--dim);font-size:14px;margin-left:6px}
+button,input{font:inherit;color:inherit}
+button{border:0;background:none;cursor:pointer;touch-action:manipulation}
+button:focus-visible,input:focus-visible{outline:3px solid var(--kraft);outline-offset:2px}
+button:disabled{opacity:.35}
+.btn{border:1px solid var(--line);border-radius:11px;padding:8px 14px;min-height:48px;background:var(--card)}
 .main{background:var(--kraft);color:#22170a;font-weight:700;border:0}
-section{margin-top:22px}
-.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.step{display:flex;align-items:center;justify-content:space-between;background:var(--card);border-radius:12px;padding:4px}
-.step span{text-align:center;font-size:13px;color:var(--dim)}
-.step b{display:block;font-size:22px;color:var(--ink);line-height:1.1}
-.step button{width:44px;height:48px;font-size:24px}
+.wide{width:100%;margin-top:10px}
+.sm{min-height:44px;padding:4px 12px;font-size:15px}
+.row{display:flex;gap:8px;margin-top:12px}.row>*{flex:1}
+.pls{display:flex;gap:6px;margin-bottom:12px}
+.pl{flex:1;min-width:0;background:var(--card);border-radius:10px;padding:6px 4px;text-align:center;border:2px solid transparent;font-size:14px;line-height:1.3}
+.pl b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pl span{color:var(--dim);font-size:13px;display:block}
+.pl.on{border-color:var(--kraft)}.pl.out{opacity:.4}.pl.out b{text-decoration:line-through}
+.say{border-radius:14px;padding:14px;background:var(--ink);color:var(--dark)}
+.say.other{background:var(--card);color:var(--ink)}
+.say strong{display:block;font-size:22px;line-height:1.2;margin-bottom:4px}
+.say .btn{border-color:#8d8878;background:none}.say .main{background:var(--dark);color:var(--ink)}
+.say.other .btn{border-color:var(--line)}.say.other .main{background:var(--kraft);color:#22170a}
 .cards{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 .c{background:var(--card);border-radius:12px;overflow:hidden;border-top:5px solid var(--k);text-align:center}
-.c .add{display:block;width:100%;padding:8px 0 4px}
-.c b{display:block;font-size:28px;line-height:1.1;font-variant-numeric:tabular-nums}
+.c .add{display:block;width:100%;padding:7px 0 4px}.c .add:disabled{opacity:1}
+.c b{display:block;font-size:26px;line-height:1.1;font-variant-numeric:tabular-nums}
 .c small{color:var(--k);font-size:13px;font-weight:600}
 .c .sub{width:100%;height:40px;font-size:22px;border-top:1px solid var(--line);color:var(--dim)}
-.sub:disabled{opacity:.3}
-#advice{border-radius:14px;padding:14px;background:var(--ink);color:#1a2523;margin-top:18px}
-#advice strong{display:block;font-size:22px;line-height:1.2;margin-bottom:4px}
 #board{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
 .q{border-radius:9px;min-height:54px;background:var(--card);border:2px solid var(--k);padding:3px 0;line-height:1.15}
 .q b{font-size:18px;color:var(--k)}
 .q i{display:block;font-style:normal;font-size:13px;font-variant-numeric:tabular-nums}
-.q.low{border-color:var(--line)}
-.q.past{opacity:.35}
-.q.cur{background:var(--k)}.q.cur b,.q.cur i{color:#14211f}
-.q.best{box-shadow:0 0 0 3px var(--ink)}
-details{margin-top:14px}summary{min-height:44px;display:flex;align-items:center;color:var(--dim);cursor:pointer}
-summary::before{content:"+";margin-right:8px;font-size:20px}details[open] summary::before{content:"–"}
-.warn{color:#ffb39c;font-size:14px;margin-top:8px}
+.q.low{border-color:var(--line)}.q.best{box-shadow:0 0 0 3px var(--ink)}
+.step{display:flex;align-items:center;justify-content:space-between;background:var(--card);border-radius:12px;padding:4px;margin-top:8px}
+.step span{text-align:center;font-size:14px;color:var(--dim)}
+.step b{display:block;font-size:21px;color:var(--ink);line-height:1.15}
+.step button{width:52px;height:50px;font-size:24px}
+.say .step{background:#e2d6bf}.say .step b,.say .step span{color:var(--dark)}
+.name{display:flex;gap:8px;margin-top:8px}
+.name input{flex:1;min-width:0;background:var(--card);border:1px solid var(--line);border-radius:11px;padding:0 12px;height:48px}
+.pick{border-radius:11px;border:2px solid var(--line);min-height:48px;padding:6px 10px;background:var(--card)}
+.pick[aria-pressed=true]{border-color:var(--kraft);color:var(--kraft);font-weight:700}
+.picks{display:flex;flex-wrap:wrap;gap:8px}.picks .pick{flex:1 1 28%}
+.leg{color:var(--dim);font-size:14px;margin-bottom:8px}
 footer{color:var(--dim);font-size:13px;margin-top:26px}
 </style>
 </head>
 <body>
-<header><img src="icon-192.png" alt=""><h1>Boîte à Chats</h1><button class="btn main" id="inst" hidden>Installer</button></header>
-<div class="two">
-<div class="step"><button data-n="pl" data-d="-1" aria-label="Un joueur de moins">−</button><span><b id="pl"></b>joueurs</span><button data-n="pl" data-d="1" aria-label="Un joueur de plus">+</button></div>
-<div class="step"><button data-n="hs" data-d="-1" aria-label="Une carte de moins">−</button><span><b id="hs"></b>cartes chacun</span><button data-n="hs" data-d="1" aria-label="Une carte de plus">+</button></div>
-</div>
-<section><h2>Ma main</h2><p class="s" id="hinfo"></p><div class="cards" id="hand"></div></section>
-<section><h2>Cartes montrées sur la table</h2><p class="s">Celles de tout le monde, les tiennes aussi.</p><div class="cards" id="table"></div>
-<details><summary>Cartes que j'ai jetées en échangeant</summary><div class="cards" id="disc"></div></details><p class="warn" id="warn"></p></section>
-<div id="advice" aria-live="polite"><strong id="at"></strong><span id="ax"></span></div>
-<section><h2>Dernière annonce</h2><p class="s">Touche l'annonce en cours. Le % est la chance qu'elle soit vraie. V = vivants, M = morts, B = boîtes vides.</p><div id="board"></div></section>
-<section class="two"><button class="btn main" id="next">Manche suivante</button><button class="btn" id="reset">Nouvelle partie</button></section>
-<footer>Aide de jeu non officielle pour Les Chats de Schrödinger. Sans les cartes Physichats. Les % ne tiennent pas compte du bluff des autres.</footer>
+<header><img src="icon-192.png" alt=""><h1>Boîte à Chats</h1><button class="btn main sm" id="inst" hidden>Installer</button><button class="btn sm" id="undo" aria-label="Annuler la dernière action">Annuler</button></header>
+<main id="app"></main>
+<footer>Aide de jeu non officielle pour Les Chats de Schrödinger, sans les cartes Physichats. Les % ne tiennent pas compte du bluff des autres.</footer>
 <script>
 const $=i=>document.getElementById(i),N=['Vivant','Mort','Vide','Joker'],KC=['--v','--m','--b','--h'],TOT=[20,20,8,4],L='VMB',W=['chats vivants','chats morts','boîtes vides'],W1=['chat vivant','chat mort','boîte vide'];
 const B=[];for(let k=1;k<=26;k++){B.push([0,k],[1,k]);if(k%2==0)B.push([2,k/2])}
-const fresh=()=>({pl:3,hs:6,hand:[0,0,0,0],table:[0,0,0,0],disc:[0,0,0,0],cur:-1});
-let S=fresh();try{const o=JSON.parse(localStorage.getItem('bac'));if(o&&o.hand)S=o}catch(e){}
-const sum=a=>a.reduce((x,y)=>x+y,0);
+const Z=()=>[0,0,0,0],sum=a=>a.reduce((x,y)=>x+y,0);
+const fresh=()=>({ph:'setup',pl:[{n:'Moi',w:0},{n:'Joueur 2',w:0},{n:'Joueur 3',w:0}],lives:1,start:0,hs:6,round:1,hand:Z(),table:Z(),disc:Z(),cur:-1,who:-1,turn:0,shown:0,more:false});
+let S=fresh(),H=[];try{const o=JSON.parse(localStorage.getItem('bac2'));if(o&&o.ph&&o.pl)S=o}catch(e){}
+const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const nm=([s,k])=>k+' '+(k>1?W:W1)[s];
+const alive=()=>S.pl.filter(p=>p.l>0).length,total=()=>alive()*S.hs;
+const nxt=i=>{do i=(i+1)%S.pl.length;while(S.pl[i].l<=0);return i};
+// ---- calcul des chances
 const lf=[0];for(let i=1;i<60;i++)lf[i]=lf[i-1]+Math.log(i);
 const C=(n,k)=>k<0||k>n?0:Math.exp(lf[n]-lf[k]-lf[n-k]);
-function tail(U,K,H,k){if(k<=0)return 1;if(k>Math.min(K,H))return 0;let s=0;for(let i=k;i<=Math.min(K,H);i++)s+=C(K,i)*C(U-K,H-i);return Math.min(1,s/C(U,H))}
-function hidden(){return S.pl*S.hs-sum(S.hand)-sum(S.table)}
-function prob([s,k]){const h=S.hand,t=S.table,d=S.disc,base=h[s]+h[3]+t[s]+t[3],K=TOT[s]+4-base-d[s]-d[3],U=52-sum(h)-sum(t)-sum(d);return tail(U,K,hidden(),k-base)}
-const pct=p=>p>=1-1e-9?'100 %':p<=1e-9?'0 %':p>.99?'>99 %':p<.01?'<1 %':Math.round(p*100)+' %';
-const nm=([s,k])=>k+' '+(k>1?W:W1)[s];
-function cards(id){$(id).innerHTML=N.map((n,i)=>`<div class="c" style="--k:var(${KC[i]})"><button class="add" data-z="${id}" data-i="${i}" data-d="1" aria-label="Ajouter ${n}"${can(id,i)?'':' disabled'}><b>${S[id][i]}</b><small>${n}</small></button><button class="sub" data-z="${id}" data-i="${i}" data-d="-1" aria-label="Retirer ${n}"${S[id][i]?'':' disabled'}>−</button></div>`).join('')}
-function can(z,i){if(S.hand[i]+S.table[i]+S.disc[i]>=TOT[i])return false;if(z=='hand')return sum(S.hand)<S.hs&&hidden()>0;if(z=='table')return hidden()>0;return 52-sum(S.hand)-sum(S.table)-sum(S.disc)>hidden()}
-function render(){
- const tot=S.pl*S.hs;$('pl').textContent=S.pl;$('hs').textContent=S.hs;
- ['hand','table','disc'].forEach(cards);
- $('hinfo').textContent=`${sum(S.hand)} sur ${S.hs}. Touche une carte pour l'ajouter. ${tot} cartes en jeu.`;
- const bad=hidden()<0;$('warn').textContent=bad?'Il y a plus de cartes notées que de cartes en jeu : corrige le nombre de cartes ou de joueurs.':'';
- if(bad){$('board').innerHTML='';$('at').textContent='Vérifie les cartes';$('ax').textContent='';return}
- const P=B.map(prob);let best=-1,bv=-9;
- B.forEach((b,i)=>{if(i<=S.cur||P[i]<=0)return;const v=P[i]+.2*(i-S.cur)/65;if(v>bv){bv=v;best=i}});
- const pb=best<0?0:P[best],empty=!sum(S.hand)&&!sum(S.table);
- let t,x;
- if(empty){t='Ajoute tes cartes';x="Le conseil s'affiche dès que ta main est notée.";best=-1}
- else if(S.cur>=0&&(best<0||1-P[S.cur]>pb+.36*(1-pb))){t='Contredis !';x=`${nm(B[S.cur])} : seulement ${pct(P[S.cur])} de chances d'être vrai.`;best=-1}
- else{const s=B[best][0],good=S.hand[s]+S.hand[3],n=Math.min(good,sum(S.hand)-good);t='Annonce '+nm(B[best]);x=pct(pb)+" de chances d'être vrai.";
-  if(pb<.85&&n>0)x+=` Montre ${n} carte${n>1?'s':''} qui ${n>1?'comptent':'compte'} et échange ${n>1?n+' autres':'une autre'}.`}
- $('at').textContent=t;$('ax').textContent=x;
- $('board').innerHTML=B.map((b,i)=>b[1]>tot||(P[i]<=0&&i!=S.cur)?'':`<button class="q${P[i]<.35?' low':''}${i<S.cur?' past':''}${i==S.cur?' cur':''}${i==best?' best':''}" style="--k:var(${KC[b[0]]})" data-b="${i}" aria-pressed="${i==S.cur}" aria-label="${nm(b)}, ${pct(P[i])}"><b>${b[1]} ${L[b[0]]}</b><i>${pct(P[i])}</i></button>`).join('');
- try{localStorage.setItem('bac',JSON.stringify(S))}catch(e){}
-}
-function clear(){S.hand=[0,0,0,0];S.table=[0,0,0,0];S.disc=[0,0,0,0];S.cur=-1}
-document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
- if(d.n){const lim=d.n=='pl'?[2,6]:[1,6];S[d.n]=Math.max(lim[0],Math.min(lim[1],S[d.n]+ +d.d))}
- else if(d.z){S[d.z][d.i]+= +d.d}
- else if(d.b){S.cur=S.cur==d.b?-1:+d.b}
- else if(b.id=='next'){S.hs=Math.max(1,S.hs-1);clear();scrollTo(0,0)}
- else if(b.id=='reset'){const p=S.pl;S=fresh();S.pl=p;scrollTo(0,0)}
- else return;render()});
+function tail(U,K,D,k){if(k<=0)return 1;if(k>Math.min(K,D))return 0;let s=0;for(let i=k;i<=Math.min(K,D);i++)s+=C(K,i)*C(U-K,D-i);return Math.min(1,s/C(U,D))}
+const hidden=()=>total()-sum(S.hand)-sum(S.table);
+function prob([s,k],plus=0){const h=S.hand,t=S.table,d=S.disc,base=h[s]+h[3]+t[s]+t[3],K=TOT[s]+4-base-d[s]-d[3],U=52-sum(h)-sum(t)-sum(d),x=k-base-plus,a=Math.floor(x),f=x-a;return tail(U,K,hidden(),a)*(1-f)+(f?tail(U,K,hidden(),a+1)*f:0)}
+const pct=p=>p>=1-1e-9?'100 %':p<=1e-9?'0 %':p>.99?'>99 %':p<.01?'<1 %':Math.round(p*100)+' %';
+function advice(){ // réglages issus des parties simulées
+ const two=alive()==2,tr=two?.19:.46,m=two?.35:.36,ag=two?.22:.2,sup=[0,0,0];
+ S.pl.forEach((p,i)=>{if(i&&p.l>0&&p.s>=0)sup[p.s]+=tr});
+ let best=-1,bv=-9,bp=0;
+ B.forEach((b,i)=>{if(i<=S.cur||b[1]>total())return;const p=prob(b,sup[b[0]]),v=p+ag*(i-S.cur)/65;if(prob(b)>0&&v>bv){bv=v;best=i;bp=p}});
+ const pc=S.cur<0?1:prob(B[S.cur],sup[B[S.cur][0]]);
+ return{best,doubt:S.cur>=0&&(prob(B[S.cur])<=0||best<0||1-pc>bp+m*(1-bp))}}
+// ---- manches
+function deal(){S.hand=Z();S.table=Z();S.disc=Z();S.cur=-1;S.who=-1;S.shown=0;S.more=false;S.turn=S.start;S.pl.forEach(p=>p.s=-1);S.ph=S.pl[0].l>0?'hand':'play'}
+function bid(i){S.cur=i;S.who=S.turn;S.pl[S.turn].s=B[i][0];S.more=false;const me=S.turn==0;S.turn=nxt(S.turn);
+ if(me){const s=B[i][0],g=S.hand[s]+S.hand[3];if(g){S.ph='show';S.n=prob(B[i])<.85?Math.min(g,sum(S.hand)-g):0}}}
+function plan(){ // quelles cartes montrer / jeter
+ const s=B[S.cur][0],show=Z(),bad=Z(),h=[...S.hand];for(let j=0;j<S.n;j++){const c=h[s]?s:3;h[c]--;show[c]++}
+ const sw=Math.min(S.n,sum(S.hand)-S.hand[s]-S.hand[3]);
+ for(let j=0;j<sw;j++){let c=-1;for(let x=0;x<3;x++)if(x!=s&&h[x]&&(c<0||h[x]<h[c]))c=x;h[c]--;bad[c]++}
+ return{show,bad,sw}}
+const list=a=>a.map((n,i)=>n?n+' '+N[i].toLowerCase()+(n>1?'s':''):'').filter(Boolean).join(', ');
+function lose(i){S.loser=i;S.hand=Z();S.table=Z();S.disc=Z();S.shown=0;S.pl[i].l--;S.hs=Math.max(1,S.hs-1);if(alive()==1){S.pl.find(p=>p.l>0).w++;S.ph='over';return}
+ S.round++;S.start=S.pl[i].l>0?i:nxt(i);S.ph='next'}
+// ---- affichage
+function can(z,i){const u=S.hand[i]+S.table[i]+S.disc[i];return u<TOT[i]&&hidden()>0&&(z!='hand'||sum(S.hand)<S.hs-S.shown)}
+const tiles=z=>`<div class="cards">${N.map((n,i)=>`<div class="c" style="--k:var(${KC[i]})"><button class="add" data-a="add" data-z="${z}" data-i="${i}" aria-label="Ajouter ${n}"${can(z,i)?'':' disabled'}><b>${S[z][i]}</b><small>${n}</small></button><button class="sub" data-a="sub" data-z="${z}" data-i="${i}" aria-label="Retirer ${n}"${S[z][i]?'':' disabled'}>−</button></div>`).join('')}</div>`;
+const btn=(a,t,c='',x='')=>`<button class="btn ${c}" data-a="${a}" ${x}>${t}</button>`;
+const step=(a,v,t)=>`<div class="step"><button data-a="${a}" data-d="-1" aria-label="Moins">−</button><span><b>${v}</b>${t}</span><button data-a="${a}" data-d="1" aria-label="Plus">+</button></div>`;
+const strip=()=>`<div class="pls">${S.pl.map((p,i)=>`<div class="pl${p.l<=0?' out':''}${S.ph=='play'&&i==S.turn?' on':''}"><b>${esc(p.n)}</b><span>${p.l<=0?'éliminé':S.lives>1?p.l+(p.l>1?' vies':' vie'):S.hs+(S.hs>1?' cartes':' carte')}</span></div>`).join('')}</div>`;
+const starters=()=>`<div class="picks">${S.pl.map((p,i)=>S.ph!='setup'&&p.l<=0?'':`<button class="pick" data-a="start" data-i="${i}" aria-pressed="${S.start==i}">${esc(p.n)}</button>`).join('')}</div>`;
+function board(best){const T=total(),all=B.map((b,i)=>i).filter(i=>i>S.cur&&B[i][1]<=T&&prob(B[i])>0),vis=S.more?all:all.slice(0,24);
+ return `<div id="board">${vis.map(i=>{const b=B[i],p=prob(b);return `<button class="q${p<.35?' low':''}${i==best?' best':''}" style="--k:var(${KC[b[0]]})" data-a="bid" data-i="${i}" aria-label="${nm(b)}, ${pct(p)}"><b>${b[1]} ${L[b[0]]}</b><i>${pct(p)}</i></button>`}).join('')}</div>${all.length>24&&!S.more?btn('more','Voir les annonces plus hautes','wide sm'):''}`}
+const pd=p=>p==S.pl[0]?'tu perds':esc(p.n)+' perd';
+const V={
+ setup:()=>`<h2>Joueurs <small>dans l'ordre du tour, toi en premier</small></h2>${S.pl.map((p,i)=>`<div class="name"><input data-name="${i}" value="${esc(p.n)}" maxlength="12" aria-label="Nom du joueur ${i+1}">${i&&S.pl.length>2?btn('del','Retirer','sm',`data-i="${i}"`):''}</div>`).join('')}
+  ${S.pl.length<6?btn('addp','Ajouter un joueur','wide'):''}
+  <h2>Vies</h2>${step('lives',S.lives,S.lives>1?'vies par joueur':'erreur et on est éliminé')}
+  <h2>Qui commence ?</h2>${starters()}${btn('go','Commencer la partie','main wide')}`,
+ hand:()=>{const need=S.hs-S.shown-sum(S.hand),re=S.shown>0;return strip()+`<div class="say"><strong>${need?(re?`Ajoute ${need>1?`tes ${need} nouvelles cartes`:'ta nouvelle carte'}`:`Manche ${S.round} : note tes ${S.hs>1?S.hs+' cartes':'carte'}`):'Ta main est notée'}</strong>${need?`Touche les cartes que tu as en main. Encore ${need}.`:'Tu peux continuer.'}${btn('play',re?'Continuer':'Jouer la manche','main wide',need?'disabled':'')}</div><h2>Ma main</h2>${tiles('hand')}`},
+ play:()=>{const me=S.turn==0,p=S.pl[S.turn],c=S.cur>=0?B[S.cur]:null,cn=c?`${esc(S.pl[S.who].n)} : <b>${nm(c)}</b> (${pct(prob(c))})`:'Première annonce de la manche.';let best=-1,box;
+  if(me){const a=advice();best=a.doubt?-1:a.best;
+   box=a.doubt?`<div class="say"><strong>À toi : contredis !</strong>${cn}${btn('doubt','Je contredis','main wide')}</div>`
+   :`<div class="say"><strong>À toi : annonce ${nm(B[best])}</strong>${pct(prob(B[best]))} de chances d'être vrai.${c?`<br>Avant toi, ${cn}`:''}${btn('bid',"J'annonce "+nm(B[best]),'main wide',`data-i="${best}"`)}${c?btn('doubt','Je contredis quand même','wide'):''}</div>`}
+  else box=`<div class="say other"><strong>Au tour de ${esc(p.n)}</strong>${cn}<br>Touche son annonce ci-dessous${c?', ou :':'.'}${c?btn('doubt',esc(p.n)+' contredit','wide'):''}</div>`;
+  return strip()+box+`<h2>${me?'Ou une autre annonce':'Annonce de '+esc(p.n)}</h2><p class="leg">V = vivants, M = morts, B = boîtes vides</p>${board(best)}<h2>Cartes montrées <small>ajoute celles que les autres posent</small></h2>${tiles('table')}${S.pl[0].l>0?`<h2>Ma main</h2>${tiles('hand')}`:''}`},
+ show:()=>{const p=plan(),s=B[S.cur][0];return strip()+`<div class="say"><strong>${S.n?`Montre : ${list(p.show)}`:'Ne montre rien'}</strong>${p.sw?`Puis jette ${list(p.bad)} et pioche ${p.sw>1?p.sw+' cartes':'une carte'}.`:S.n?'Rien à échanger.':'Ton annonce est assez sûre, garde tes cartes secrètes.'}${step('n',S.n,S.n>1?'cartes montrées':'carte montrée')}${btn('shown',S.n?"C'est fait":'Continuer','main wide')}${p.sw?btn('noswap','Montré, mais sans échanger','wide'):''}</div><h2>Ma main</h2>${tiles('hand')}`},
+ check:()=>{const b=B[S.cur],a=S.pl[S.turn],w=S.pl[S.who],s=b[0];return strip()+`<div class="say"><strong>Tout le monde révèle ses cartes</strong>${a==S.pl[0]?`Tu contredis ${esc(w.n)}`:w==S.pl[0]?`${esc(a.n)} te contredit`:`${esc(a.n)} contredit ${esc(w.n)}`}. Comptez les ${W[s]} et les jokers : y en a-t-il au moins ${b[1]} ?${btn('res',`Oui, ${b[1]} ou plus : ${pd(a)}`,'main wide','data-t="1"')}${btn('res',`Non, moins de ${b[1]} : ${pd(w)}`,'main wide','data-t="0"')}</div>`},
+ next:()=>{const p=S.pl[S.loser];return strip()+`<div class="say"><strong>${S.loser==0?(p.l>0?'Tu perds une vie':'Tu es éliminé'):esc(p.n)+(p.l>0?' perd une vie':' est éliminé')}</strong>Manche ${S.round} : mélangez tout et distribuez.${step('hs',S.hs,S.hs>1?'cartes chacun':'carte chacun')}${btn('deal','Lancer la manche '+S.round,'main wide')}</div><h2>Qui commence ?</h2>${starters()}`},
+ over:()=>{const p=S.pl.find(p=>p.l>0);return strip()+`<div class="say"><strong>${p==S.pl[0]?'Tu gagnes la partie !':esc(p.n)+' gagne la partie !'}</strong>${btn('again','Rejouer avec les mêmes','main wide')}${btn('setup','Changer les joueurs','wide')}</div><h2>Parties gagnées</h2><div class="pls">${S.pl.map(p=>`<div class="pl"><b>${esc(p.n)}</b><span>${p.w}</span></div>`).join('')}</div>`}
+};
+function render(){$('app').innerHTML=V[S.ph]()+(['setup','over'].includes(S.ph)?'':btn('setup','Arrêter et refaire une partie','wide sm','style="margin-top:28px"'));$('undo').disabled=!H.length;try{localStorage.setItem('bac2',JSON.stringify(S))}catch(e){}}
+function newGame(){S.pl.forEach((p,i)=>{p.n=p.n.trim()||(i?'Joueur '+(i+1):'Moi');p.l=S.lives});S.hs=6;S.round=1;deal();awake()}
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const A={
+ add:d=>{if(can(d.z,d.i))S[d.z][d.i]++},sub:d=>{if(S[d.z][d.i])S[d.z][d.i]--},
+ addp:()=>S.pl.push({n:'Joueur '+(S.pl.length+1),w:0}),del:d=>{S.pl.splice(d.i,1);S.start=0},
+ lives:d=>S.lives=clamp(S.lives+ +d.d,1,3),start:d=>S.start=+d.i,go:newGame,
+ again:()=>{S.start=S.loser;newGame()},setup:()=>S.ph='setup',play:()=>S.ph='play',more:()=>S.more=true,
+ bid:d=>bid(+d.i),doubt:()=>S.ph='check',
+ n:d=>{const s=B[S.cur][0];S.n=clamp(S.n+ +d.d,0,S.hand[s]+S.hand[3])},
+ shown:()=>put(true),noswap:()=>put(false),
+ res:d=>lose(d.t=='1'?S.turn:S.who),hs:d=>S.hs=clamp(S.hs+ +d.d,1,6),deal
+};
+function put(swap){const p=plan();for(let i=0;i<4;i++){S.hand[i]-=p.show[i];S.table[i]+=p.show[i];if(swap){S.hand[i]-=p.bad[i];S.disc[i]+=p.bad[i]}}S.shown+=S.n;S.ph=swap&&p.sw?'hand':'play'}
+const STAY=['add','sub','n','hs','lives','start','more','addp','del'];
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;
+ if(b.id=='undo'){if(H.length){S=JSON.parse(H.pop());render()}return}
+ const a=b.dataset.a;if(!A[a])return;H.push(JSON.stringify(S));if(H.length>200)H.shift();A[a](b.dataset);render();
+ if(!STAY.includes(a))scrollTo(0,0)});
+document.addEventListener('input',e=>{const i=e.target.dataset.name;if(i!=null){S.pl[i].n=e.target.value;try{localStorage.setItem('bac2',JSON.stringify(S))}catch(x){}}});
+document.addEventListener('focusin',e=>{if(e.target.dataset&&e.target.dataset.name!=null)e.target.select()});
+// écran allumé pendant la partie
+async function awake(){try{await navigator.wakeLock.request('screen')}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S.ph!='setup')awake()});
 let ev;addEventListener('beforeinstallprompt',e=>{e.preventDefault();ev=e;$('inst').hidden=false});
 $('inst').onclick=()=>{if(ev){ev.prompt();$('inst').hidden=true}};
 addEventListener('appinstalled',()=>$('inst').hidden=true);
 if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
-render();
+render();if(S.ph!='setup')awake();
 </script>
 </body>
 </html>
